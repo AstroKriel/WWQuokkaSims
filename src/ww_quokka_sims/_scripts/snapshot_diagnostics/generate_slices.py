@@ -113,7 +113,6 @@ class DiagnosticPipeline:
         resolved_inputs = cli.resolve_inputs(
             snapshot_args=self.snapshot_args,
             output_args=self.diagnostic_output_args,
-            max_elems=100,
         )
         if resolved_inputs is not None:
             self._pipeline(resolved_inputs=resolved_inputs)
