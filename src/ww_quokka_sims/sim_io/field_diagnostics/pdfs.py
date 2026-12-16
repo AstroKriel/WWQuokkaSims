@@ -22,6 +22,7 @@ from jormi.ww_plots import (
     annotate_panel,
     latex_labels,
     manage_figure,
+    plot_data,
 )
 from jormi.ww_types import bounds_types
 from jormi.ww_validation import validate_arrays, validate_types
@@ -99,6 +100,22 @@ class FieldPDF:
         if (comp_index < 0) or (comp_index >= self.num_comps):
             raise IndexError(f"comp_index {comp_index} out of range [0, {self.num_comps - 1}]")
         return self.grouped_bin_centers[comp_index], self.grouped_densities[comp_index]
+
+    def get_estimated_pdf(
+        self,
+        *,
+        comp_index: int = 0,
+    ) -> estimate_distributions.EstimatedPDF:
+        """The PDF of one component as a jormi `EstimatedPDF`; empty bins, stored as non-finite log10 densities, have zero density."""
+        bin_centers, log10_densities = self.get_pdf(comp_index=comp_index)
+        filled_log10_densities = numpy.ma.filled(log10_densities, numpy.nan)
+        density_is_nonzero = numpy.isfinite(filled_log10_densities)
+        densities = numpy.zeros_like(filled_log10_densities, dtype=numpy.float64)
+        densities[density_is_nonzero] = 10.0**filled_log10_densities[density_is_nonzero]
+        return estimate_distributions.EstimatedPDF(
+            bin_centers=bin_centers,
+            densities=densities,
+        )
 
     def save_to_file(
         self,
@@ -579,13 +596,11 @@ class GeneratePDFs:
     ) -> None:
         for comp_index in range(field_pdf.num_comps):
             panel = panel_grid[0][comp_index]
-            x_values, y_values = field_pdf.get_pdf(comp_index=comp_index)
-            panel.step(
-                x_values,
-                y_values,
-                where="mid",
+            estimated_pdf = field_pdf.get_estimated_pdf(comp_index=comp_index)
+            plot_data.plot_pdf(
+                panel=panel,
+                estimated_pdf=estimated_pdf,
                 color=color,
-                zorder=comp_index + 1,
             )
 
     @staticmethod
