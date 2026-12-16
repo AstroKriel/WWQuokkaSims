@@ -258,6 +258,14 @@ wheels = [
 ]
 
 [[package]]
+name = "huginn"
+version = "0.1.0"
+source = { git = "https://github.com/AstroKriel/TerminalInterface.git?rev=a945ffb858b47415d7328f60ecab85616bd423a8#a945ffb858b47415d7328f60ecab85616bd423a8" }
+dependencies = [
+    { name = "rich" },
+]
+
+[[package]]
 name = "imageio"
 version = "2.37.0"
 source = { registry = "https://pypi.org/simple" }
@@ -282,16 +290,16 @@ wheels = [
 [[package]]
 name = "jormi"
 version = "0.1.0"
-source = { git = "https://github.com/AstroKriel/PythonHelpers.git?rev=b9e43b16c35220bdd7656e377eb40243d36c5e32#b9e43b16c35220bdd7656e377eb40243d36c5e32" }
+source = { git = "https://github.com/AstroKriel/PythonHelpers.git?rev=b57f2a9ffb88385a8aa3570dc75d1977f0de5413#b57f2a9ffb88385a8aa3570dc75d1977f0de5413" }
 dependencies = [
     { name = "cmasher" },
     { name = "h5py" },
+    { name = "huginn" },
     { name = "matplotlib" },
     { name = "memory-profiler" },
     { name = "numpy" },
     { name = "pebble" },
     { name = "psutil" },
-    { name = "rich" },
     { name = "scipy" },
     { name = "tqdm" },
 ]
@@ -944,6 +952,7 @@ name = "ww-quokka-sims"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "huginn" },
     { name = "imageio" },
     { name = "jormi" },
     { name = "numpy" },
@@ -958,8 +967,9 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "huginn", git = "https://github.com/AstroKriel/TerminalInterface.git?rev=a945ffb858b47415d7328f60ecab85616bd423a8" },
     { name = "imageio", specifier = ">=2.37.0" },
-    { name = "jormi", git = "https://github.com/AstroKriel/PythonHelpers.git?rev=b9e43b16c35220bdd7656e377eb40243d36c5e32" },
+    { name = "jormi", git = "https://github.com/AstroKriel/PythonHelpers.git?rev=b57f2a9ffb88385a8aa3570dc75d1977f0de5413" },
     { name = "numpy", specifier = ">=2.3.2" },
     { name = "yt", specifier = ">=4.4.1" },
 ]

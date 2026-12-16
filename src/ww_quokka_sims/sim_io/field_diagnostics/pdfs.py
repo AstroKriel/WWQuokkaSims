@@ -13,9 +13,9 @@ import typing
 import numpy
 
 ## personal
-from jormi.ww_arrays import compute_array_stats
+from jormi.ww_arrays import estimate_distributions, guard_nonfinite_values
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_fields.fields_3d import field_models
+from jormi.ww_fields.uniform_grid.fields_3d import field_models
 from jormi.ww_io import json_io, manage_io
 from jormi.ww_plots import (
     add_color,
@@ -23,6 +23,7 @@ from jormi.ww_plots import (
     latex_labels,
     manage_figure,
 )
+from jormi.ww_types import bounds_types
 from jormi.ww_validation import validate_arrays, validate_types
 
 ## local
@@ -135,7 +136,7 @@ class FieldPDF:
         *,
         file_path: pathlib.Path,
     ) -> "FieldPDF":
-        input_dict = json_io.read_json_file_into_dict(
+        input_dict = json_io.load_json_file_as_dict(
             file_path=file_path,
             verbose=False,
         )
@@ -250,26 +251,32 @@ class ComputePDFs:
         num_bins: int,
         use_log10_bins: bool,
         weights: numpy.ndarray | None = None,
-    ) -> compute_array_stats.EstimatedPDF:
+    ) -> estimate_distributions.EstimatedPDF:
         """Estimate a 1D PDF of `sarray_3d`, optionally binned in log10-space and weighted per value.
 
         When `use_log10_bins` is set, bins are placed in log10-space of the field itself (not
         just the density axis), since fields spanning orders of magnitude (eg. current density)
         get almost all of their linearly-spaced bins wasted on the rare, large-valued tail,
         leaving the bulk of the distribution unresolved in a single bin.
+
+        Values that are non-finite after the optional log10 (eg. log10 of a non-positive cell),
+        or whose weight is non-finite, are dropped before binning.
         """
         flattened_values = sarray_3d.ravel()
         if use_log10_bins:
-            binned_values = compute_array_stats.compute_safe_log10(flattened_values)
+            binned_values = guard_nonfinite_values.compute_safe_log10(flattened_values)
         else:
             binned_values = flattened_values
         if weights is None:
-            flattened_weights = None
+            value_is_finite = numpy.isfinite(binned_values)
+            finite_weights = None
         else:
             flattened_weights = weights.ravel()
-        return compute_array_stats.estimate_pdf(
-            values=binned_values,
-            weights=flattened_weights,
+            value_is_finite = numpy.isfinite(binned_values) & numpy.isfinite(flattened_weights)
+            finite_weights = flattened_weights[value_is_finite]
+        return estimate_distributions.estimate_pdf(
+            values=binned_values[value_is_finite],
+            weights=finite_weights,
             num_bins=num_bins,
         )
 
@@ -297,7 +304,7 @@ class ComputePDFs:
         assert sim_time is not None
         comp_names = sorted(self.comps_to_plot)
         comp_latex_labels = [
-            field_models.get_vcomp_label(
+            field_models.get_vcomp_latex_label(
                 vfield_3d=vfield_3d,
                 comp_axis=comp_name,
             ) for comp_name in comp_names
@@ -341,7 +348,7 @@ class ComputePDFs:
             step_index=step_index,
             grouped_bin_centers=[pdf.bin_centers],
             grouped_densities=[pdf.log10_densities],
-            comp_latex_labels=[field_models.get_label(sfield_3d)],
+            comp_latex_labels=[field_models.get_sfield_latex_label(sfield_3d=sfield_3d)],
             use_log10_bins=self.use_log10_bins,
         )
 
@@ -591,9 +598,15 @@ class GeneratePDFs:
         palette = add_color.make_palette(
             config=add_color.SequentialPaletteConfig(
                 palette_name=field_palettes.SEQUENTIAL_PALETTE_NAME,
-                palette_range=(0.25, 1.0),
+                palette_bounds=bounds_types.IncreasingBounds(
+                    lower=0.25,
+                    upper=1.0,
+                ),
             ),
-            value_range=(0, last_series_index),
+            value_bounds=bounds_types.IncreasingBounds(
+                lower=0.0,
+                upper=float(last_series_index),
+            ),
         )
         for series_index, field_pdf in enumerate(field_pdfs):
             color = palette.get_color(series_index)
@@ -631,7 +644,7 @@ class GeneratePDFs:
             comp_latex_labels=field_pdf.comp_latex_labels,
             use_log10_bins=self.use_log10_bins,
         )
-        manage_figure.save_figure(
+        manage_figure.save_and_close_figure(
             figure=figure,
             figure_path=figure_path,
             verbose=False,
@@ -668,7 +681,7 @@ class GeneratePDFs:
         )
         data_tag = self._get_data_tag()
         figure_path = figures_dir / f"{data_tag}-pdfs-summary.png"
-        manage_figure.save_figure(
+        manage_figure.save_and_close_figure(
             figure=figure,
             figure_path=figure_path,
             verbose=True,

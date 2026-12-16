@@ -8,10 +8,10 @@
 import numpy
 
 ## personal
-from jormi.ww_arrays import compute_array_stats
-from jormi.ww_arrays.farrays_3d import farray_operators
+from jormi.ww_arrays import guard_nonfinite_values
+from jormi.ww_arrays.uniform_grid.farrays_3d import farray_operators
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_fields.fields_3d import (
+from jormi.ww_fields.uniform_grid.fields_3d import (
     decompose_fields,
     field_models,
     compute_fields,
@@ -64,31 +64,31 @@ class _DeriveEnergyFields:
             vfield_3d=mom_vfield_3d,
             param_name="<mom_vfield_3d>",
         )
-        rho_has_zeros = compute_array_stats.check_no_zero_values(
+        rho_has_zeros = guard_nonfinite_values.check_array_has_zero_values(
             array=rho_sarray_3d,
             param_name="<rho_sfield_3d>",
             raise_error=False,
         )
-        with compute_array_stats.suppress_divide_warnings():
+        with guard_nonfinite_values.suppress_divide_and_invalid_warnings():
             E_kin_sarray_3d = 0.5 * farray_operators.compute_sum_of_varray_comps_squared(
                 mom_varray_3d,
             ) / rho_sarray_3d
         if not rho_has_zeros:
-            compute_array_stats.check_no_nonfinite_values(
+            guard_nonfinite_values.check_array_has_nonfinite_values(
                 array=E_kin_sarray_3d,
                 param_name="<E_kin_sfield_3d>",
                 raise_error=False,
             )
-        compute_array_stats.make_nonfinites_zero(
+        guard_nonfinite_values.zero_nonfinite_values_inplace(
             array=E_kin_sarray_3d,
             zero_nan=True,
             zero_posinf=True,
             zero_neginf=True,
         )
-        uniform_domain_3d = self.load_3d_uniform_domain(amr_level=amr_level)
+        uniform_grid_domain_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level)
         return field_models.ScalarField_3D.from_3d_sarray(
             sarray_3d=E_kin_sarray_3d,
-            uniform_domain_3d=uniform_domain_3d,
+            uniform_grid_domain_3d=uniform_grid_domain_3d,
             field_name="kinetic_energy",
             latex_label=field_labels.KINETIC_ENERGY.content,
             sim_time=self.sim_time,
@@ -272,21 +272,21 @@ class _DeriveEnergyFields:
                 param_name="<E_mag_sfield_3d>",
             )
             E_int_sarray -= E_mag_sarray
-        compute_array_stats.check_no_nonfinite_values(
+        guard_nonfinite_values.check_array_has_nonfinite_values(
             array=E_int_sarray,
             param_name="<E_int_sfield_3d>",
             raise_error=False,
         )
-        compute_array_stats.make_nonfinites_zero(
+        guard_nonfinite_values.zero_nonfinite_values_inplace(
             array=E_int_sarray,
             zero_nan=True,
             zero_posinf=True,
             zero_neginf=True,
         )
-        uniform_domain_3d = self.load_3d_uniform_domain(amr_level=amr_level)
+        uniform_grid_domain_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level)
         return field_models.ScalarField_3D.from_3d_sarray(
             sarray_3d=E_int_sarray,
-            uniform_domain_3d=uniform_domain_3d,
+            uniform_grid_domain_3d=uniform_grid_domain_3d,
             field_name="internal_energy",
             latex_label=field_labels.INTERNAL_ENERGY.content,
             sim_time=self.sim_time,
@@ -321,12 +321,12 @@ class _DeriveEnergyFields:
                 other_leaves=resolved_magnetic_energy_leaves,
             )
             internal_energy_values = internal_energy_values - resolved_magnetic_energy_leaves.values
-        compute_array_stats.check_no_nonfinite_values(
+        guard_nonfinite_values.check_array_has_nonfinite_values(
             array=internal_energy_values,
             param_name="<internal_energy_leaves.values>",
             raise_error=False,
         )
-        compute_array_stats.make_nonfinites_zero(
+        guard_nonfinite_values.zero_nonfinite_values_inplace(
             array=internal_energy_values,
             zero_nan=True,
             zero_posinf=True,
@@ -378,12 +378,12 @@ class _DeriveEnergyFields:
                 other_cell_width_2d=resolved_magnetic_energy_cell_width_2d,
             )
             internal_energy_sarray_2d = internal_energy_sarray_2d - resolved_magnetic_energy_sarray_2d
-        compute_array_stats.check_no_nonfinite_values(
+        guard_nonfinite_values.check_array_has_nonfinite_values(
             array=internal_energy_sarray_2d,
             param_name="<internal_energy_sarray_2d>",
             raise_error=False,
         )
-        compute_array_stats.make_nonfinites_zero(
+        guard_nonfinite_values.zero_nonfinite_values_inplace(
             array=internal_energy_sarray_2d,
             zero_nan=True,
             zero_posinf=True,
@@ -422,10 +422,10 @@ class _DeriveEnergyFields:
             param_name="<E_int_sfield_3d>",
         )
         p_sarray = (gamma - 1.0) * E_int_sarray
-        uniform_domain_3d = self.load_3d_uniform_domain(amr_level=amr_level)
+        uniform_grid_domain_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level)
         return field_models.ScalarField_3D.from_3d_sarray(
             sarray_3d=p_sarray,
-            uniform_domain_3d=uniform_domain_3d,
+            uniform_grid_domain_3d=uniform_grid_domain_3d,
             field_name="pressure",
             latex_label=field_labels.PRESSURE.content,
             sim_time=self.sim_time,
@@ -503,7 +503,7 @@ class _DeriveEnergyFields:
         `use_chunked_reader` only affects reading `vec(v)`/`rho` in (see `_load_3d_sarray`); the
         Helmholtz decomposition itself still needs the full domain array, the same as an FFT.
         """
-        uniform_domain_3d = self.load_3d_uniform_domain(amr_level=amr_level)
+        uniform_grid_domain_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level)
         v_vfield_3d = self.compute_velocity_vfield(
             amr_level=amr_level,
             use_chunked_reader=use_chunked_reader,
@@ -538,34 +538,34 @@ class _DeriveEnergyFields:
         E_kin_bulk_sarray = 0.5 * rho_sarray_3d * farray_operators.compute_sum_of_varray_comps_squared(
             v_bulk_varray,
         )
-        compute_array_stats.check_no_nonfinite_values(
+        guard_nonfinite_values.check_array_has_nonfinite_values(
             array=E_kin_div_sarray,
             param_name="<E_kin_div_sfield_3d>",
             raise_error=False,
         )
-        compute_array_stats.make_nonfinites_zero(
+        guard_nonfinite_values.zero_nonfinite_values_inplace(
             array=E_kin_div_sarray,
             zero_nan=True,
             zero_posinf=True,
             zero_neginf=True,
         )
-        compute_array_stats.check_no_nonfinite_values(
+        guard_nonfinite_values.check_array_has_nonfinite_values(
             array=E_kin_sol_sarray,
             param_name="<E_kin_sol_sfield_3d>",
             raise_error=False,
         )
-        compute_array_stats.make_nonfinites_zero(
+        guard_nonfinite_values.zero_nonfinite_values_inplace(
             array=E_kin_sol_sarray,
             zero_nan=True,
             zero_posinf=True,
             zero_neginf=True,
         )
-        compute_array_stats.check_no_nonfinite_values(
+        guard_nonfinite_values.check_array_has_nonfinite_values(
             array=E_kin_bulk_sarray,
             param_name="<E_kin_bulk_sfield_3d>",
             raise_error=False,
         )
-        compute_array_stats.make_nonfinites_zero(
+        guard_nonfinite_values.zero_nonfinite_values_inplace(
             array=E_kin_bulk_sarray,
             zero_nan=True,
             zero_posinf=True,
@@ -573,21 +573,21 @@ class _DeriveEnergyFields:
         )
         E_kin_div_sfield_3d = field_models.ScalarField_3D.from_3d_sarray(
             sarray_3d=E_kin_div_sarray,
-            uniform_domain_3d=uniform_domain_3d,
+            uniform_grid_domain_3d=uniform_grid_domain_3d,
             field_name="kinetic_energy_div",
             latex_label=field_labels.KINETIC_ENERGY_COMPRESSIVE.content,
             sim_time=self.sim_time,
         )
         E_kin_sol_sfield_3d = field_models.ScalarField_3D.from_3d_sarray(
             sarray_3d=E_kin_sol_sarray,
-            uniform_domain_3d=uniform_domain_3d,
+            uniform_grid_domain_3d=uniform_grid_domain_3d,
             field_name="kinetic_energy_sol",
             latex_label=field_labels.KINETIC_ENERGY_SOLENOIDAL.content,
             sim_time=self.sim_time,
         )
         E_kin_bulk_sfield_3d = field_models.ScalarField_3D.from_3d_sarray(
             sarray_3d=E_kin_bulk_sarray,
-            uniform_domain_3d=uniform_domain_3d,
+            uniform_grid_domain_3d=uniform_grid_domain_3d,
             field_name="kinetic_energy_bulk",
             latex_label=field_labels.KINETIC_ENERGY_BULK.content,
             sim_time=self.sim_time,

@@ -14,9 +14,9 @@ from collections import abc as collections_abc
 import numpy
 
 ## personal
+from huginn import manage_log
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_fields.fields_3d import field_models
-from jormi.ww_io import manage_log
+from jormi.ww_fields.uniform_grid.fields_3d import field_models
 from jormi.ww_plots import latex_labels
 
 ## local
@@ -76,8 +76,9 @@ class RegisteredField:
                 param_name=f"<{self.name}_sfield_3d>",
             )
             if not numpy.all(sarray_3d >= 0):
-                manage_log.log_warning(
-                    text=f"`{self.name}` is declared strictly positive but loaded values include negatives.",
+                manage_log.log_outcome(
+                    f"`{self.name}` is declared strictly positive but loaded values include negatives.",
+                    status=manage_log.OutcomeStatus.WARNING,
                 )
         return field
 

@@ -193,7 +193,7 @@ class AMRBoxLayout:
         *,
         file_path: pathlib.Path,
     ) -> "AMRBoxLayout":
-        input_dict = json_io.read_json_file_into_dict(
+        input_dict = json_io.load_json_file_as_dict(
             file_path=file_path,
             verbose=False,
         )

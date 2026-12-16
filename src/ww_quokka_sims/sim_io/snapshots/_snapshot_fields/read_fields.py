@@ -10,7 +10,7 @@ import dataclasses
 import typing
 
 ## personal
-from jormi.ww_fields.fields_3d import field_models
+from jormi.ww_fields.uniform_grid.fields_3d import field_models
 from jormi.ww_validation import validate_types
 
 ## local

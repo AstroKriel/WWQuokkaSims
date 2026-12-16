@@ -14,6 +14,7 @@ requires-python = ">=3.11"
 
 ## runtime dependencies (installed automatically with the package)
 dependencies = [
+  "huginn",
   "imageio>=2.37.0",
   "jormi",
   "numpy>=2.3.2",
@@ -31,7 +32,8 @@ quokka-generate-time-series = "ww_quokka_sims._scripts.snapshot_diagnostics.gene
 quokka-inspect-snapshot = "ww_quokka_sims._scripts.snapshot_diagnostics.inspect_snapshot:main"
 
 [tool.uv.sources]
-jormi = { git = "https://github.com/AstroKriel/PythonHelpers.git", rev = "b9e43b16c35220bdd7656e377eb40243d36c5e32" }
+huginn = { git = "https://github.com/AstroKriel/TerminalInterface.git", rev = "a945ffb858b47415d7328f60ecab85616bd423a8" }
+jormi = { git = "https://github.com/AstroKriel/PythonHelpers.git", rev = "b57f2a9ffb88385a8aa3570dc75d1977f0de5413" }
 
 [dependency-groups]
 dev = [

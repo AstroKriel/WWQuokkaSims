@@ -15,7 +15,7 @@ import numpy
 
 ## personal
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_fields.fields_3d import (
+from jormi.ww_fields.uniform_grid.fields_3d import (
     domain_models,
     field_models,
 )
@@ -53,12 +53,12 @@ class FieldsProtocol(typing.Protocol):
     ) -> float:
         ...
 
-    def load_3d_uniform_domain(
+    def load_3d_uniform_grid_domain(
         self,
         *,
         force_periodicity: bool = True,
         amr_level: int = 0,
-    ) -> domain_models.UniformDomain_3D:
+    ) -> domain_models.UniformGridDomain_3D:
         ...
 
     def _resolve_sfield_key(

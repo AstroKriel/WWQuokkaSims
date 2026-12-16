@@ -8,9 +8,9 @@
 import numpy
 
 ## personal
+from huginn import manage_log
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_fields.fields_3d import field_models
-from jormi.ww_io import manage_log
+from jormi.ww_fields.uniform_grid.fields_3d import field_models
 
 ## local
 ## direct-name import, not the usual module import: `_snapshot_fields/__init__.py`
@@ -242,12 +242,11 @@ class _LoadStoredFields:
                     use_chunked_reader=use_chunked_reader,
                 )
             else:
-                manage_log.log_warning(
-                    text=(
-                        f"native `magnetic_divergence` field was not found in {self.snapshot_dir}; falling back "
-                        "to an estimated field instead. Set derived_vars = \"magnetic_divergence\" in the "
-                        "param TOML file to get the more accurate, solver-native value instead."
-                    ),
+                manage_log.log_outcome(
+                    f"native `magnetic_divergence` field was not found in {self.snapshot_dir}; falling back "
+                    "to an estimated field instead. Set derived_vars = \"magnetic_divergence\" in the "
+                    "param TOML file to get the more accurate, solver-native value instead.",
+                    status=manage_log.OutcomeStatus.WARNING,
                 )
                 div_b_sfield_3d = self.compute_div_b_sfield(
                     amr_level=amr_level,
@@ -378,13 +377,12 @@ class _LoadStoredFields:
                     use_chunked_reader=use_chunked_reader,
                 )
             else:
-                manage_log.log_warning(
-                    text=(
-                        f"native `current_density` field was not found in {self.snapshot_dir}; falling back "
-                        "to an estimated field instead. Set derived_vars = [\"x-CurrentDensity\", "
-                        "\"y-CurrentDensity\", \"z-CurrentDensity\"] in the param TOML file to get the more "
-                        "accurate, solver-native value instead."
-                    ),
+                manage_log.log_outcome(
+                    f"native `current_density` field was not found in {self.snapshot_dir}; falling back "
+                    "to an estimated field instead. Set derived_vars = [\"x-CurrentDensity\", "
+                    "\"y-CurrentDensity\", \"z-CurrentDensity\"] in the param TOML file to get the more "
+                    "accurate, solver-native value instead.",
+                    status=manage_log.OutcomeStatus.WARNING,
                 )
                 j_vfield_3d = self.compute_current_density_vfield(
                     grad_order=2,

@@ -15,8 +15,8 @@ from collections import abc as collections_abc
 import numpy
 
 ## personal
-from jormi.ww_arrays import compute_array_stats
-from jormi.ww_fields.fields_3d import field_models
+from jormi.ww_arrays import guard_nonfinite_values
+from jormi.ww_fields.uniform_grid.fields_3d import field_models
 from jormi.ww_fns import parallel_dispatch
 from jormi.ww_io import json_io, manage_io
 from jormi.ww_plots import (
@@ -66,7 +66,7 @@ class TimePoint:
         *,
         file_path: pathlib.Path,
     ) -> "TimePoint":
-        data = json_io.read_json_file_into_dict(
+        data = json_io.load_json_file_as_dict(
             file_path=file_path,
             verbose=False,
         )
@@ -284,8 +284,8 @@ class GenerateTimeSeries:
                 numpy.asarray([], dtype=float),
             )
         else:
-            time_array = validate_arrays.as_1d([time_point.sim_time for time_point in time_points])
-            values_array = validate_arrays.as_1d([time_point.value for time_point in time_points])
+            time_array = validate_arrays.as_1d_float64_array([time_point.sim_time for time_point in time_points])
+            values_array = validate_arrays.as_1d_float64_array([time_point.value for time_point in time_points])
             return (
                 time_array,
                 values_array,
@@ -336,9 +336,9 @@ class GenerateTimeSeries:
             figure_name = f"{self.registered_field.name}-{self.field_statistic.name}-time_series.png"
             if self.apply_log10_plot:
                 if self.registered_field.expected_properties.is_strictly_positive:
-                    values_array = compute_array_stats.compute_safe_log10(values_array)
+                    values_array = guard_nonfinite_values.compute_safe_log10(values_array)
                 else:
-                    values_array = compute_array_stats.compute_safe_log10(numpy.abs(values_array))
+                    values_array = guard_nonfinite_values.compute_safe_log10(numpy.abs(values_array))
                 ylabel_content = rf"\log_{{10}}\big({ylabel_content}\big)"
                 figure_name = f"log10_{figure_name}"
             y_latex_label = latex_labels.LatexLabel(content=ylabel_content)
@@ -352,7 +352,7 @@ class GenerateTimeSeries:
             panel.set_xlabel("time")
             panel.set_ylabel(y_latex_label.label)
             figure_path = self.figures_dir / figure_name
-            manage_figure.save_figure(
+            manage_figure.save_and_close_figure(
                 figure=figure,
                 figure_path=figure_path,
                 verbose=True,

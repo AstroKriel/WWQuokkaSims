@@ -8,10 +8,10 @@
 import numpy
 
 ## personal
-from jormi.ww_arrays import compute_array_stats
-from jormi.ww_arrays.farrays_3d import farray_operators
+from jormi.ww_arrays import guard_nonfinite_values
+from jormi.ww_arrays.uniform_grid.farrays_3d import farray_operators
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_fields.fields_3d import (
+from jormi.ww_fields.uniform_grid.fields_3d import (
     field_models,
     field_operators,
 )
@@ -87,7 +87,7 @@ class _DeriveMHDFields:
                 latex_label=r"(\nabla\times\vec{b})\times\vec{b}",
             )
         else:
-            cell_widths_3d = self.load_3d_uniform_domain(amr_level=amr_level).cell_widths
+            cell_widths_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level).cell_widths
 
             def derive_fn(
                 expanded_b_varray: numpy.ndarray,
@@ -163,29 +163,29 @@ class _DeriveMHDFields:
             sfield_3d=e_kin_sfield_3d,
             param_name="<E_kin_sfield_3d>",
         )
-        E_kin_has_zeros = compute_array_stats.check_no_zero_values(
+        E_kin_has_zeros = guard_nonfinite_values.check_array_has_zero_values(
             array=E_kin_sarray_3d,
             param_name="<E_kin_sfield_3d>",
             raise_error=False,
         )
-        with compute_array_stats.suppress_divide_warnings():
+        with guard_nonfinite_values.suppress_divide_and_invalid_warnings():
             energy_ratio_sarray_3d = E_mag_sarray_3d / E_kin_sarray_3d
         if not E_kin_has_zeros:
-            compute_array_stats.check_no_nonfinite_values(
+            guard_nonfinite_values.check_array_has_nonfinite_values(
                 array=energy_ratio_sarray_3d,
                 param_name="<E_ratio_sfield_3d>",
                 raise_error=False,
             )
-        compute_array_stats.make_nonfinites_zero(
+        guard_nonfinite_values.zero_nonfinite_values_inplace(
             array=energy_ratio_sarray_3d,
             zero_nan=True,
             zero_posinf=True,
             zero_neginf=True,
         )
-        uniform_domain_3d = self.load_3d_uniform_domain(amr_level=amr_level)
+        uniform_grid_domain_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level)
         return field_models.ScalarField_3D.from_3d_sarray(
             sarray_3d=energy_ratio_sarray_3d,
-            uniform_domain_3d=uniform_domain_3d,
+            uniform_grid_domain_3d=uniform_grid_domain_3d,
             field_name="energy_ratio",
             latex_label=field_labels.ENERGY_RATIO.content,
             sim_time=self.sim_time,
@@ -204,20 +204,20 @@ class _DeriveMHDFields:
             reference_leaves=magnetic_energy_leaves,
             other_leaves=kinetic_energy_leaves,
         )
-        kinetic_energy_has_zeros = compute_array_stats.check_no_zero_values(
+        kinetic_energy_has_zeros = guard_nonfinite_values.check_array_has_zero_values(
             array=kinetic_energy_leaves.values,
             param_name="<E_kin_leaves.values>",
             raise_error=False,
         )
-        with compute_array_stats.suppress_divide_warnings():
+        with guard_nonfinite_values.suppress_divide_and_invalid_warnings():
             energy_ratio_values = magnetic_energy_leaves.values / kinetic_energy_leaves.values
         if not kinetic_energy_has_zeros:
-            compute_array_stats.check_no_nonfinite_values(
+            guard_nonfinite_values.check_array_has_nonfinite_values(
                 array=energy_ratio_values,
                 param_name="<energy_ratio_leaves.values>",
                 raise_error=False,
             )
-        compute_array_stats.make_nonfinites_zero(
+        guard_nonfinite_values.zero_nonfinite_values_inplace(
             array=energy_ratio_values,
             zero_nan=True,
             zero_posinf=True,
@@ -251,20 +251,20 @@ class _DeriveMHDFields:
             reference_cell_width_2d=magnetic_energy_cell_width_2d,
             other_cell_width_2d=kinetic_energy_cell_width_2d,
         )
-        kinetic_energy_has_zeros = compute_array_stats.check_no_zero_values(
+        kinetic_energy_has_zeros = guard_nonfinite_values.check_array_has_zero_values(
             array=kinetic_energy_sarray_2d,
             param_name="<E_kin_sarray_2d>",
             raise_error=False,
         )
-        with compute_array_stats.suppress_divide_warnings():
+        with guard_nonfinite_values.suppress_divide_and_invalid_warnings():
             energy_ratio_sarray_2d = magnetic_energy_sarray_2d / kinetic_energy_sarray_2d
         if not kinetic_energy_has_zeros:
-            compute_array_stats.check_no_nonfinite_values(
+            guard_nonfinite_values.check_array_has_nonfinite_values(
                 array=energy_ratio_sarray_2d,
                 param_name="<energy_ratio_sarray_2d>",
                 raise_error=False,
             )
-        compute_array_stats.make_nonfinites_zero(
+        guard_nonfinite_values.zero_nonfinite_values_inplace(
             array=energy_ratio_sarray_2d,
             zero_nan=True,
             zero_posinf=True,

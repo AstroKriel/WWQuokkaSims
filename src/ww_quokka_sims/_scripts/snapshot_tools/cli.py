@@ -22,7 +22,7 @@ from ww_quokka_sims.sim_io.snapshots import field_registry, find_snapshots
 ## === CONSTANTS
 ##
 
-AXIS_LABELS_TEXT = ww_lists.as_string(elems=list(cartesian_axes.VALID_3D_AXIS_LABELS))
+AXIS_LABELS_TEXT = ww_lists.format_list_as_string(elems=list(cartesian_axes.VALID_3D_AXIS_LABELS))
 
 ##
 ## === ARG GROUPS
@@ -291,7 +291,7 @@ def base_parser(
     """
     if allow_figures and not allow_write:
         raise ValueError("`allow_figures=True` requires `allow_write=True`.")
-    field_list = ww_lists.as_string(
+    field_list = ww_lists.format_list_as_string(
         elems=sorted(
             field_registry.REGISTERED_FIELD_LOOKUP.keys(),
         ),
@@ -360,7 +360,7 @@ def base_parser(
         ),
     )
     if allow_chunked_reader:
-        chunked_reader_field_list = ww_lists.as_string(
+        chunked_reader_field_list = ww_lists.format_list_as_string(
             elems=sorted(
                 field_name for field_name in field_registry.REGISTERED_FIELD_LOOKUP
                 if field_registry.field_supports_chunked_reader(field_name=field_name)
@@ -377,7 +377,7 @@ def base_parser(
             ),
         )
     if allow_amr_leaves:
-        amr_leaves_field_list = ww_lists.as_string(
+        amr_leaves_field_list = ww_lists.format_list_as_string(
             elems=sorted(
                 field_name for field_name, registered_field in field_registry.REGISTERED_FIELD_LOOKUP.items()
                 if registered_field.amr_leaves_loader_fn is not None
@@ -395,7 +395,7 @@ def base_parser(
             ),
         )
     if allow_native_slice:
-        native_slice_field_list = ww_lists.as_string(
+        native_slice_field_list = ww_lists.format_list_as_string(
             elems=sorted(
                 field_name for field_name, registered_field in field_registry.REGISTERED_FIELD_LOOKUP.items()
                 if registered_field.native_slice_loader_fn is not None

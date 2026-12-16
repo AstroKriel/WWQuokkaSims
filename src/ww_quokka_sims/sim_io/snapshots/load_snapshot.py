@@ -18,13 +18,14 @@ from yt import loaders as yt_loaders
 from yt.utilities import logger as yt_logger_module
 
 ## personal
+from huginn import manage_log
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_fields.fields_3d import (
+from jormi.ww_fields.uniform_grid.fields_3d import (
     domain_models,
     field_models,
 )
 from jormi import ww_lists
-from jormi.ww_io import manage_log
+from jormi.ww_types import bounds_types
 from jormi.ww_validation import validate_types
 
 ## local
@@ -56,7 +57,7 @@ class QuokkaSnapshot(
     _in_context: bool
     _sim_time: float | None
     _whole_domain_view_cache: dict[int, typing.Any]
-    _uniform_domain_3d_cache: dict[int, domain_models.UniformDomain_3D]
+    _uniform_grid_domain_3d_cache: dict[int, domain_models.UniformGridDomain_3D]
     _field_cache: _snapshot_fields.LRUCache
 
     ##
@@ -80,7 +81,7 @@ class QuokkaSnapshot(
         self._in_context = False
         self._sim_time = None
         self._whole_domain_view_cache = {}
-        self._uniform_domain_3d_cache = {}
+        self._uniform_grid_domain_3d_cache = {}
         ## cached fields: density, momentum, magnetic, total_energy, and magnetic_divergence, each per amr_level
         self._field_cache = _snapshot_fields.LRUCache(max_size=10)
 
@@ -130,7 +131,7 @@ class QuokkaSnapshot(
             self._yt_dataset.close()
             self._yt_dataset = None
             self._whole_domain_view_cache = {}
-            self._uniform_domain_3d_cache = {}
+            self._uniform_grid_domain_3d_cache = {}
             self._field_cache.clear_cache()
 
     @property
@@ -161,7 +162,10 @@ class QuokkaSnapshot(
         sim_time = self._sim_time
         if (sim_time is None) or not numpy.isfinite(sim_time):
             msg = f"invalid simulation time in {self.snapshot_dir}: {sim_time!r}."
-            manage_log.log_error(text=msg)
+            manage_log.log_outcome(
+                msg,
+                status=manage_log.OutcomeStatus.ERROR,
+            )
             raise RuntimeError(msg)
         return float(sim_time)
 
@@ -178,7 +182,10 @@ class QuokkaSnapshot(
                 f"requested AMR level {amr_level} but {self.snapshot_dir} only has "
                 f"levels 0-{max_amr_level} (max_amr_level={max_amr_level})."
             )
-            manage_log.log_error(text=msg)
+            manage_log.log_outcome(
+                msg,
+                status=manage_log.OutcomeStatus.ERROR,
+            )
             raise ValueError(msg)
 
     def _get_whole_domain_view(
@@ -219,12 +226,9 @@ class QuokkaSnapshot(
     ) -> list[FieldKey]:
         """List all available yt field keys in this snapshot."""
         field_keys = self._get_available_field_keys()
-        manage_log.log_items(
-            title="Available Fields",
-            items=field_keys,
-            message=f"Stored under: {self.snapshot_dir}",
-            message_position="bottom",
-            show_time=False,
+        manage_log.log_note(
+            f"Available fields stored under: {self.snapshot_dir}",
+            items={f"{_key_index + 1}": _field_key for _key_index, _field_key in enumerate(field_keys)},
         )
         return field_keys
 
@@ -248,9 +252,12 @@ class QuokkaSnapshot(
     ) -> FieldKey:
         """Resolve the yt key associated with a named scalar field."""
         if field_name not in _snapshot_fields.YT_SFIELD_KEYS:
-            valid_string = ww_lists.as_quoted_string(list(_snapshot_fields.YT_SFIELD_KEYS.keys()))
+            valid_string = ww_lists.format_list_as_quoted_string(list(_snapshot_fields.YT_SFIELD_KEYS.keys()))
             msg = f"unknown scalar field `{field_name}`; valid options: {valid_string}."
-            manage_log.log_error(text=msg)
+            manage_log.log_outcome(
+                msg,
+                status=manage_log.OutcomeStatus.ERROR,
+            )
             raise KeyError(msg)
         return _snapshot_fields.YT_SFIELD_KEYS[field_name]["key"]
 
@@ -263,7 +270,10 @@ class QuokkaSnapshot(
         field_key = self._resolve_sfield_key(field_name=field_name)
         if not self.is_field_key_available(field_key=field_key):
             msg = f"scalar field `{field_name}` ({field_key[0]}:{field_key[1]}) not found; searched in {self.snapshot_dir}."
-            manage_log.log_error(text=msg)
+            manage_log.log_outcome(
+                msg,
+                status=manage_log.OutcomeStatus.ERROR,
+            )
             raise KeyError(msg)
         return field_key
 
@@ -274,9 +284,12 @@ class QuokkaSnapshot(
     ) -> dict[cartesian_axes.CartesianAxis_3D, FieldKey]:
         """Return the component yt keys associated with a named vector field."""
         if field_name not in _snapshot_fields.YT_VFIELD_KEYS:
-            valid_string = ww_lists.as_quoted_string(list(_snapshot_fields.YT_VFIELD_KEYS.keys()))
+            valid_string = ww_lists.format_list_as_quoted_string(list(_snapshot_fields.YT_VFIELD_KEYS.keys()))
             msg = f"unknown vector field `{field_name}`; valid options: {valid_string}."
-            manage_log.log_error(text=msg)
+            manage_log.log_outcome(
+                msg,
+                status=manage_log.OutcomeStatus.ERROR,
+            )
             raise KeyError(msg)
         return _snapshot_fields.YT_VFIELD_KEYS[field_name]["keys"]
 
@@ -298,11 +311,14 @@ class QuokkaSnapshot(
         """Resolve and validate component keys associated with a named vector field."""
         missing_keys = self._get_missing_vfield_keys(field_name=field_name)
         if missing_keys:
-            missing_string = ww_lists.as_quoted_string(
+            missing_string = ww_lists.format_list_as_quoted_string(
                 [f"{yt_group}:{yt_field}" for yt_group, yt_field in missing_keys],
             )
             msg = f"vector field `{field_name}` is incomplete in {self.snapshot_dir}; missing components: {missing_string}."
-            manage_log.log_error(text=msg)
+            manage_log.log_outcome(
+                msg,
+                status=manage_log.OutcomeStatus.ERROR,
+            )
             raise KeyError(msg)
         return self._resolve_vfield_key_lookup(field_name=field_name)
 
@@ -483,7 +499,7 @@ class QuokkaSnapshot(
 
         Only amr_level=0 is supported (boxes tile the domain with no cross-level
         compositing). Periodicity is forced so the expanded region near a domain edge
-        wraps correctly, matching `load_3d_uniform_domain`'s default.
+        wraps correctly, matching `load_3d_uniform_grid_domain`'s default.
         """
         if amr_level != 0:
             raise ValueError(
@@ -588,8 +604,8 @@ class QuokkaSnapshot(
         returned field is ever a full-domain array. See `_derive_chunked_vfield_from_field_name` for the
         `field_name`-based convenience wrapper around this.
         """
-        uniform_domain_3d = self.load_3d_uniform_domain(amr_level=amr_level)
-        out_varray_3d = numpy.full((3, *uniform_domain_3d.resolution), numpy.nan, dtype=numpy.float64)
+        uniform_grid_domain_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level)
+        out_varray_3d = numpy.full((3, *uniform_grid_domain_3d.resolution), numpy.nan, dtype=numpy.float64)
         for expanded_farray in expanded_box_source:
             out_varray_3d[(slice(None), *expanded_farray.cell_range)
                           ] = derive_fn(expanded_farray.farray, num_extra_cells)
@@ -600,7 +616,7 @@ class QuokkaSnapshot(
             )
         return field_models.VectorField_3D.from_3d_varray(
             varray_3d=out_varray_3d,
-            uniform_domain_3d=uniform_domain_3d,
+            uniform_grid_domain_3d=uniform_grid_domain_3d,
             sim_time=self.sim_time,
             field_name=output_field_name,
             latex_label=output_latex_label,
@@ -655,8 +671,8 @@ class QuokkaSnapshot(
         output_latex_label: str,
     ) -> field_models.ScalarField_3D:
         """Scalar-output counterpart of `_derive_chunked_vfield_from_source`."""
-        uniform_domain_3d = self.load_3d_uniform_domain(amr_level=amr_level)
-        out_sarray_3d = numpy.full(uniform_domain_3d.resolution, numpy.nan, dtype=numpy.float64)
+        uniform_grid_domain_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level)
+        out_sarray_3d = numpy.full(uniform_grid_domain_3d.resolution, numpy.nan, dtype=numpy.float64)
         for expanded_farray in expanded_box_source:
             out_sarray_3d[expanded_farray.cell_range] = derive_fn(expanded_farray.farray, num_extra_cells)
         if numpy.isnan(out_sarray_3d).any():
@@ -666,7 +682,7 @@ class QuokkaSnapshot(
             )
         return field_models.ScalarField_3D.from_3d_sarray(
             sarray_3d=out_sarray_3d,
-            uniform_domain_3d=uniform_domain_3d,
+            uniform_grid_domain_3d=uniform_grid_domain_3d,
             sim_time=self.sim_time,
             field_name=output_field_name,
             latex_label=output_latex_label,
@@ -683,8 +699,8 @@ class QuokkaSnapshot(
         output_latex_label: str,
     ) -> field_models.RankTwoTensorField_3D:
         """Rank-2-tensor-output counterpart of `_derive_chunked_vfield_from_source`."""
-        uniform_domain_3d = self.load_3d_uniform_domain(amr_level=amr_level)
-        out_r2tarray_3d = numpy.full((3, 3, *uniform_domain_3d.resolution), numpy.nan, dtype=numpy.float64)
+        uniform_grid_domain_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level)
+        out_r2tarray_3d = numpy.full((3, 3, *uniform_grid_domain_3d.resolution), numpy.nan, dtype=numpy.float64)
         for expanded_farray in expanded_box_source:
             out_r2tarray_3d[(slice(None), slice(None), *expanded_farray.cell_range)
                             ] = derive_fn(expanded_farray.farray, num_extra_cells)
@@ -695,7 +711,7 @@ class QuokkaSnapshot(
             )
         return field_models.RankTwoTensorField_3D.from_3d_r2tarray(
             r2tarray_3d=out_r2tarray_3d,
-            uniform_domain_3d=uniform_domain_3d,
+            uniform_grid_domain_3d=uniform_grid_domain_3d,
             sim_time=self.sim_time,
             field_name=output_field_name,
             latex_label=output_latex_label,
@@ -753,10 +769,10 @@ class QuokkaSnapshot(
             amr_level=amr_level,
             use_chunked_reader=use_chunked_reader,
         )
-        uniform_domain_3d = self.load_3d_uniform_domain(amr_level=amr_level)
+        uniform_grid_domain_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level)
         return field_models.ScalarField_3D.from_3d_sarray(
             sarray_3d=sarray_3d,
-            uniform_domain_3d=uniform_domain_3d,
+            uniform_grid_domain_3d=uniform_grid_domain_3d,
             field_name=field_name,
             latex_label=latex_label,
             sim_time=self.sim_time,
@@ -782,7 +798,10 @@ class QuokkaSnapshot(
             ]
             expected_axes = [axis.value for axis in cartesian_axes.DEFAULT_3D_AXES_ORDER]
             msg = f"`vfield_key_lookup` must contain all 3 components {expected_axes}; got {received_axes}."
-            manage_log.log_error(text=msg)
+            manage_log.log_outcome(
+                msg,
+                status=manage_log.OutcomeStatus.ERROR,
+            )
             raise KeyError(msg)
         validate_types.ensure_nonempty_string(
             param=field_name,
@@ -827,10 +846,10 @@ class QuokkaSnapshot(
             [grouped_sarrays[comp_axis] for comp_axis in cartesian_axes.DEFAULT_3D_AXES_ORDER],
             axis=0,
         )
-        uniform_domain_3d = self.load_3d_uniform_domain(amr_level=amr_level)
+        uniform_grid_domain_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level)
         return field_models.VectorField_3D.from_3d_varray(
             varray_3d=varray_3d,
-            uniform_domain_3d=uniform_domain_3d,
+            uniform_grid_domain_3d=uniform_grid_domain_3d,
             sim_time=sim_time,
             field_name=field_name,
             latex_label=latex_label,
@@ -840,12 +859,12 @@ class QuokkaSnapshot(
     ## --- DOMAIN
     ##
 
-    def load_3d_uniform_domain(
+    def load_3d_uniform_grid_domain(
         self,
         *,
         force_periodicity: bool = True,
         amr_level: int = 0,
-    ) -> domain_models.UniformDomain_3D:
+    ) -> domain_models.UniformGridDomain_3D:
         """
         Return uniform domain metadata: bounds, resolution, and periodicity; result is cached per `amr_level`.
 
@@ -861,10 +880,10 @@ class QuokkaSnapshot(
         self._open_if_needed()
         assert self._yt_dataset is not None
         self._validate_amr_level(amr_level=amr_level)
-        if amr_level in self._uniform_domain_3d_cache:
-            cached_uniform_domain_3d = self._uniform_domain_3d_cache[amr_level]
+        if amr_level in self._uniform_grid_domain_3d_cache:
+            cached_uniform_grid_domain_3d = self._uniform_grid_domain_3d_cache[amr_level]
             self._close_if_needed()
-            return cached_uniform_domain_3d
+            return cached_uniform_grid_domain_3d
         else:
             x_min, y_min, z_min = (float(value) for value in self._yt_dataset.domain_left_edge)
             x_max, y_max, z_max = (float(value) for value in self._yt_dataset.domain_right_edge)
@@ -877,7 +896,7 @@ class QuokkaSnapshot(
                 (bool(is_periodic) or force_periodicity) for is_periodic in self._yt_dataset.periodicity
             )
             self._close_if_needed()
-            uniform_domain_3d = domain_models.UniformDomain_3D(
+            uniform_grid_domain_3d = domain_models.UniformGridDomain_3D(
                 periodicity=(
                     is_periodic_x,
                     is_periodic_y,
@@ -889,13 +908,22 @@ class QuokkaSnapshot(
                     num_cells_z,
                 ),
                 domain_bounds=(
-                    (x_min, x_max),
-                    (y_min, y_max),
-                    (z_min, z_max),
+                    bounds_types.StrictlyIncreasingBounds(
+                        lower=x_min,
+                        upper=x_max,
+                    ),
+                    bounds_types.StrictlyIncreasingBounds(
+                        lower=y_min,
+                        upper=y_max,
+                    ),
+                    bounds_types.StrictlyIncreasingBounds(
+                        lower=z_min,
+                        upper=z_max,
+                    ),
                 ),
             )
-            self._uniform_domain_3d_cache[amr_level] = uniform_domain_3d
-            return uniform_domain_3d
+            self._uniform_grid_domain_3d_cache[amr_level] = uniform_grid_domain_3d
+            return uniform_grid_domain_3d
 
     def load_amr_box_layout(
         self,

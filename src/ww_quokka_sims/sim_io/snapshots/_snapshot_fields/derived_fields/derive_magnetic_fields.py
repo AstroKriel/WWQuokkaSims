@@ -8,10 +8,10 @@
 import numpy
 
 ## personal
-from jormi.ww_arrays import compute_array_stats
-from jormi.ww_arrays.farrays_3d import farray_operators
+from jormi.ww_arrays import guard_nonfinite_values
+from jormi.ww_arrays.uniform_grid.farrays_3d import farray_operators
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_fields.fields_3d import (
+from jormi.ww_fields.uniform_grid.fields_3d import (
     field_models,
     field_operators,
 )
@@ -55,30 +55,30 @@ class _DeriveMagneticFields:
             sfield_3d=rho_sfield_3d,
             param_name="<rho_sfield_3d>",
         )
-        rho_has_zeros = compute_array_stats.check_no_zero_values(
+        rho_has_zeros = guard_nonfinite_values.check_array_has_zero_values(
             array=rho_sarray_3d,
             param_name="<rho_sfield_3d>",
             raise_error=False,
         )
-        with compute_array_stats.suppress_divide_warnings():
+        with guard_nonfinite_values.suppress_divide_and_invalid_warnings():
             v_A_varray_3d = b_varray_3d / numpy.sqrt(rho_sarray_3d)[numpy.newaxis, ...]
         if not rho_has_zeros:
             ## warns if nonfinites arise from a source other than zero rho
-            compute_array_stats.check_no_nonfinite_values(
+            guard_nonfinite_values.check_array_has_nonfinite_values(
                 array=v_A_varray_3d,
                 param_name="<v_A_vfield_3d>",
                 raise_error=False,
             )
-        compute_array_stats.make_nonfinites_zero(
+        guard_nonfinite_values.zero_nonfinite_values_inplace(
             array=v_A_varray_3d,
             zero_nan=True,
             zero_posinf=True,
             zero_neginf=True,
         )
-        uniform_domain_3d = self.load_3d_uniform_domain(amr_level=amr_level)
+        uniform_grid_domain_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level)
         return field_models.VectorField_3D.from_3d_varray(
             varray_3d=v_A_varray_3d,
-            uniform_domain_3d=uniform_domain_3d,
+            uniform_grid_domain_3d=uniform_grid_domain_3d,
             field_name="alfven_velocity",
             latex_label=r"\vec{v}_A",
             sim_time=self.sim_time,
@@ -119,7 +119,7 @@ class _DeriveMagneticFields:
                 grad_order=grad_order,
             )
         else:
-            cell_widths_3d = self.load_3d_uniform_domain(amr_level=amr_level).cell_widths
+            cell_widths_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level).cell_widths
             num_extra_cells = expanded_boxes.compute_num_extra_cells(grad_order=grad_order)
 
             def derive_fn(
@@ -175,7 +175,7 @@ class _DeriveMagneticFields:
                 grad_order=grad_order,
             )
         else:
-            cell_widths_3d = self.load_3d_uniform_domain(amr_level=amr_level).cell_widths
+            cell_widths_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level).cell_widths
 
             def derive_fn(
                 expanded_b_varray: numpy.ndarray,
@@ -334,30 +334,30 @@ class _DeriveMagneticFields:
             param_name="<E_mag_sfield_3d>",
         )
         b_sq_sarray_3d = e_mag_sarray_3d / energy_prefactor
-        b_sq_has_zeros = compute_array_stats.check_no_zero_values(
+        b_sq_has_zeros = guard_nonfinite_values.check_array_has_zero_values(
             array=b_sq_sarray_3d,
             param_name="<|b|^2>",
             raise_error=False,
         )
-        with compute_array_stats.suppress_divide_warnings():
+        with guard_nonfinite_values.suppress_divide_and_invalid_warnings():
             beta_sarray_3d = 2.0 * p_sarray_3d / b_sq_sarray_3d
         if not b_sq_has_zeros:
             ## warns if nonfinites arise from a source other than zero |b|^2
-            compute_array_stats.check_no_nonfinite_values(
+            guard_nonfinite_values.check_array_has_nonfinite_values(
                 array=beta_sarray_3d,
                 param_name="<beta_sfield_3d>",
                 raise_error=False,
             )
-        compute_array_stats.make_nonfinites_zero(
+        guard_nonfinite_values.zero_nonfinite_values_inplace(
             array=beta_sarray_3d,
             zero_nan=True,
             zero_posinf=True,
             zero_neginf=True,
         )
-        uniform_domain_3d = self.load_3d_uniform_domain(amr_level=amr_level)
+        uniform_grid_domain_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level)
         return field_models.ScalarField_3D.from_3d_sarray(
             sarray_3d=beta_sarray_3d,
-            uniform_domain_3d=uniform_domain_3d,
+            uniform_grid_domain_3d=uniform_grid_domain_3d,
             field_name="plasma_beta",
             latex_label=field_labels.PLASMA_BETA.content,
             sim_time=self.sim_time,
@@ -388,20 +388,20 @@ class _DeriveMagneticFields:
             other_leaves=magnetic_energy_leaves,
         )
         b_sq_values = magnetic_energy_leaves.values / energy_prefactor
-        b_sq_has_zeros = compute_array_stats.check_no_zero_values(
+        b_sq_has_zeros = guard_nonfinite_values.check_array_has_zero_values(
             array=b_sq_values,
             param_name="<|b|^2>",
             raise_error=False,
         )
-        with compute_array_stats.suppress_divide_warnings():
+        with guard_nonfinite_values.suppress_divide_and_invalid_warnings():
             beta_values = 2.0 * pressure_leaves.values / b_sq_values
         if not b_sq_has_zeros:
-            compute_array_stats.check_no_nonfinite_values(
+            guard_nonfinite_values.check_array_has_nonfinite_values(
                 array=beta_values,
                 param_name="<beta_leaves.values>",
                 raise_error=False,
             )
-        compute_array_stats.make_nonfinites_zero(
+        guard_nonfinite_values.zero_nonfinite_values_inplace(
             array=beta_values,
             zero_nan=True,
             zero_posinf=True,
@@ -446,20 +446,20 @@ class _DeriveMagneticFields:
             other_cell_width_2d=magnetic_energy_cell_width_2d,
         )
         b_sq_sarray_2d = magnetic_energy_sarray_2d / energy_prefactor
-        b_sq_has_zeros = compute_array_stats.check_no_zero_values(
+        b_sq_has_zeros = guard_nonfinite_values.check_array_has_zero_values(
             array=b_sq_sarray_2d,
             param_name="<|b|^2>",
             raise_error=False,
         )
-        with compute_array_stats.suppress_divide_warnings():
+        with guard_nonfinite_values.suppress_divide_and_invalid_warnings():
             beta_sarray_2d = 2.0 * pressure_sarray_2d / b_sq_sarray_2d
         if not b_sq_has_zeros:
-            compute_array_stats.check_no_nonfinite_values(
+            guard_nonfinite_values.check_array_has_nonfinite_values(
                 array=beta_sarray_2d,
                 param_name="<beta_sarray_2d>",
                 raise_error=False,
             )
-        compute_array_stats.make_nonfinites_zero(
+        guard_nonfinite_values.zero_nonfinite_values_inplace(
             array=beta_sarray_2d,
             zero_nan=True,
             zero_posinf=True,

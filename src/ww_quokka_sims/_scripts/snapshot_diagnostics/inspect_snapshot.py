@@ -7,9 +7,6 @@
 ## stdlib
 import argparse
 
-## personal
-from jormi.ww_io import manage_log
-
 ## local
 from ww_quokka_sims._scripts.snapshot_tools import cli
 from ww_quokka_sims.sim_io.snapshots import find_snapshots, load_snapshot
@@ -20,7 +17,6 @@ from ww_quokka_sims.sim_io.snapshots import find_snapshots, load_snapshot
 
 
 def main():
-    manage_log.set_block_width_mode(manage_log.BlockWidthMode.PRACTICAL)
     parser = argparse.ArgumentParser(
         description="Inspect a Quokka snapshot and list its available field keys.",
         parents=[

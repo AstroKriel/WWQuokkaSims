@@ -14,10 +14,10 @@ import typing
 import numpy
 
 ## personal
+from huginn import manage_log
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_fields.fields_3d import field_models
+from jormi.ww_fields.uniform_grid.fields_3d import field_models
 from jormi.ww_fns import parallel_dispatch
-from jormi.ww_io import manage_log
 from jormi.ww_validation import validate_types
 
 ## local
@@ -73,7 +73,10 @@ def _get_sim_time(
     sim_time = field.sim_time
     if (sim_time is None) or (not numpy.isfinite(sim_time)):
         msg = f"Invalid sim_time for field: {sim_time!r}."
-        manage_log.log_error(text=msg)
+        manage_log.log_outcome(
+            msg,
+            status=manage_log.OutcomeStatus.ERROR,
+        )
         raise RuntimeError(msg)
     return float(sim_time)
 
@@ -366,7 +369,6 @@ class DatasetPipeline:
 
 
 def main():
-    manage_log.set_block_width_mode(manage_log.BlockWidthMode.PRACTICAL)
     parser = argparse.ArgumentParser(
         description="Extract and save full-domain Quokka field data.",
         parents=[

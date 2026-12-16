@@ -13,8 +13,8 @@ import typing
 import numpy
 
 ## personal
-from jormi.ww_arrays import compute_array_stats
-from jormi.ww_fields.fields_3d import compute_spectra
+from jormi.ww_arrays import guard_nonfinite_values
+from jormi.ww_fields.uniform_grid.fields_3d import compute_spectra
 from jormi.ww_io import json_io, manage_io
 from jormi.ww_plots import (
     add_color,
@@ -22,6 +22,7 @@ from jormi.ww_plots import (
     latex_labels,
     manage_figure,
 )
+from jormi.ww_types import bounds_types
 from jormi.ww_validation import validate_arrays, validate_types
 
 ## local
@@ -81,7 +82,7 @@ class FieldSpectrum:
         *,
         file_path: pathlib.Path,
     ) -> "FieldSpectrum":
-        data = json_io.read_json_file_into_dict(
+        data = json_io.load_json_file_as_dict(
             file_path=file_path,
             verbose=False,
         )
@@ -161,8 +162,8 @@ class ComputeSpectra:
         spectrum = compute_spectra.compute_isotropic_power_spectrum_field(field_3d)
         sim_time = field_3d.sim_time
         assert sim_time is not None
-        log10_k_bin_centers = compute_array_stats.compute_safe_log10(spectrum.k_bin_centers_1d)
-        log10_power_spectrum = compute_array_stats.compute_safe_log10(spectrum.power_spectrum_1d)
+        log10_k_bin_centers = guard_nonfinite_values.compute_safe_log10(spectrum.k_bin_centers_1d)
+        log10_power_spectrum = guard_nonfinite_values.compute_safe_log10(spectrum.power_spectrum_1d)
         return FieldSpectrum(
             sim_time=sim_time,
             step_index=step_index,
@@ -270,9 +271,15 @@ class GenerateSpectra:
         palette = add_color.make_palette(
             config=add_color.SequentialPaletteConfig(
                 palette_name=field_palettes.SEQUENTIAL_PALETTE_NAME,
-                palette_range=(0.25, 1.0),
+                palette_bounds=bounds_types.IncreasingBounds(
+                    lower=0.25,
+                    upper=1.0,
+                ),
             ),
-            value_range=(0, last_series_index),
+            value_bounds=bounds_types.IncreasingBounds(
+                lower=0.0,
+                upper=float(last_series_index),
+            ),
         )
         for series_index, field_spectrum in enumerate(field_spectra):
             color = palette.get_color(series_index)
@@ -305,7 +312,7 @@ class GenerateSpectra:
             panel=panel,
             field_latex_label=field_spectrum.latex_label,
         )
-        manage_figure.save_figure(
+        manage_figure.save_and_close_figure(
             figure=figure,
             figure_path=figure_path,
             verbose=False,
@@ -335,7 +342,7 @@ class GenerateSpectra:
             field_latex_label=field_spectra[0].latex_label,
         )
         figure_path = figures_dir / f"{self.registered_field.name}-spectra-summary.png"
-        manage_figure.save_figure(
+        manage_figure.save_and_close_figure(
             figure=figure,
             figure_path=figure_path,
             verbose=True,

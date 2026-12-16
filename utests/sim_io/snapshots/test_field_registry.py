@@ -15,10 +15,11 @@ from collections import abc as collections_abc
 import numpy
 
 ## personal
+from huginn import manage_log
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_fields.fields_3d import domain_models, field_models
-from jormi.ww_io import manage_log
+from jormi.ww_fields.uniform_grid.fields_3d import domain_models, field_models
 from jormi.ww_plots import latex_labels
+from jormi.ww_types import bounds_types
 
 ## local
 from ww_quokka_sims.sim_io.snapshots import field_labels, field_registry, load_snapshot
@@ -32,14 +33,18 @@ def _make_scalar_field(
     *,
     value: float,
 ) -> field_models.ScalarField_3D:
-    uniform_domain_3d = domain_models.UniformDomain_3D(
+    unit_bounds = bounds_types.StrictlyIncreasingBounds(
+        lower=0.0,
+        upper=1.0,
+    )
+    uniform_grid_domain_3d = domain_models.UniformGridDomain_3D(
         periodicity=(True, True, True),
-        domain_bounds=((0.0, 1.0), (0.0, 1.0), (0.0, 1.0)),
+        domain_bounds=(unit_bounds, unit_bounds, unit_bounds),
         resolution=(2, 2, 2),
     )
     return field_models.ScalarField_3D.from_3d_sarray(
         sarray_3d=numpy.full((2, 2, 2), value),
-        uniform_domain_3d=uniform_domain_3d,
+        uniform_grid_domain_3d=uniform_grid_domain_3d,
         field_name="density",
         latex_label=r"\rho",
         sim_time=0.0,
@@ -420,9 +425,13 @@ class TestRegisteredFieldLoad(unittest.TestCase):
                 is_strictly_positive=True,
             ),
         )
-        with unittest.mock.patch.object(manage_log, "log_warning") as mock_log_warning:
+        with unittest.mock.patch.object(manage_log, "log_outcome") as mock_log_outcome:
             registered_field.load(quokka_snapshot=unittest.mock.Mock(spec=load_snapshot.QuokkaSnapshot))
-        mock_log_warning.assert_called_once()
+        mock_log_outcome.assert_called_once()
+        self.assertEqual(
+            mock_log_outcome.call_args.kwargs["status"],
+            manage_log.OutcomeStatus.WARNING,
+        )
 
     def test_no_warning_when_values_are_non_negative(
         self,
@@ -436,9 +445,9 @@ class TestRegisteredFieldLoad(unittest.TestCase):
                 is_strictly_positive=True,
             ),
         )
-        with unittest.mock.patch.object(manage_log, "log_warning") as mock_log_warning:
+        with unittest.mock.patch.object(manage_log, "log_outcome") as mock_log_outcome:
             registered_field.load(quokka_snapshot=unittest.mock.Mock(spec=load_snapshot.QuokkaSnapshot))
-        mock_log_warning.assert_not_called()
+        mock_log_outcome.assert_not_called()
 
     def test_no_check_when_not_declared_strictly_positive(
         self,
@@ -452,9 +461,9 @@ class TestRegisteredFieldLoad(unittest.TestCase):
                 is_strictly_positive=False,
             ),
         )
-        with unittest.mock.patch.object(manage_log, "log_warning") as mock_log_warning:
+        with unittest.mock.patch.object(manage_log, "log_outcome") as mock_log_outcome:
             registered_field.load(quokka_snapshot=unittest.mock.Mock(spec=load_snapshot.QuokkaSnapshot))
-        mock_log_warning.assert_not_called()
+        mock_log_outcome.assert_not_called()
 
     def test_raises_when_whole_domain_loading_unsupported(
         self,

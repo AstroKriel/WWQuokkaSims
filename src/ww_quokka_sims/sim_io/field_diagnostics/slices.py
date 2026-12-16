@@ -13,11 +13,12 @@ import typing
 import numpy
 
 ## personal
-from jormi.ww_arrays import compute_array_stats
+from huginn import manage_log
+from jormi.ww_arrays import guard_nonfinite_values
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_fields.fields_3d import domain_models, field_models
+from jormi.ww_fields.uniform_grid.fields_3d import domain_models, field_models
 from jormi.ww_fns import parallel_dispatch
-from jormi.ww_io import manage_io, manage_log
+from jormi.ww_io import manage_io
 from jormi.ww_plots import (
     add_color,
     annotate_panel,
@@ -25,6 +26,7 @@ from jormi.ww_plots import (
     manage_figure,
     plot_data,
 )
+from jormi.ww_types import bounds_types
 
 ## local
 from ww_quokka_sims.sim_io.field_diagnostics import field_palettes
@@ -43,7 +45,7 @@ AxisBounds = tuple[tuple[float, float], tuple[float, float]]
 
 @dataclasses.dataclass(frozen=True)
 class FieldSlice:
-    """A single 2D slice, self-contained enough to plot without the raw snapshot or uniform_domain."""
+    """A single 2D slice, self-contained enough to plot without the raw snapshot or uniform_grid_domain."""
 
     sarray_2d: numpy.ndarray
     axis_bounds: AxisBounds
@@ -129,7 +131,7 @@ class WorkerArgs(typing.NamedTuple):
 
 @dataclasses.dataclass(frozen=True)
 class SnapshotData:
-    uniform_domain: domain_models.UniformDomain_3D
+    uniform_grid_domain: domain_models.UniformGridDomain_3D
     field_3d: field_models.AnyField_3D
 
     @property
@@ -139,7 +141,10 @@ class SnapshotData:
         sim_time = self.field_3d.sim_time
         if (sim_time is None) or (not numpy.isfinite(sim_time)):
             msg = f"Invalid sim_time for field: {sim_time!r}."
-            manage_log.log_error(text=msg)
+            manage_log.log_outcome(
+                msg,
+                status=manage_log.OutcomeStatus.ERROR,
+            )
             raise RuntimeError(msg)
         return float(sim_time)
 
@@ -172,20 +177,20 @@ def _axis_to_index(
 
 def get_slice_bounds(
     *,
-    uniform_domain: domain_models.UniformDomain_3D,
+    uniform_grid_domain: domain_models.UniformGridDomain_3D,
     axis_to_slice: cartesian_axes.CartesianAxis_3D,
 ) -> AxisBounds:
     """Return physical bounds of the two plane axes (i.e. those not being sliced)."""
-    (x0_min, x0_max), (x1_min, x1_max), (x2_min, x2_max) = uniform_domain.domain_bounds
+    x0_bounds, x1_bounds, x2_bounds = uniform_grid_domain.domain_bounds
+    x0_pair = (x0_bounds.lower, x0_bounds.upper)
+    x1_pair = (x1_bounds.lower, x1_bounds.upper)
+    x2_pair = (x2_bounds.lower, x2_bounds.upper)
     if axis_to_slice == cartesian_axes.CartesianAxis_3D.X2:
-        return ((x0_min, x0_max), (x1_min, x1_max))
+        return (x0_pair, x1_pair)
     elif axis_to_slice == cartesian_axes.CartesianAxis_3D.X1:
-        return ((x0_min, x0_max), (x2_min, x2_max))
+        return (x0_pair, x2_pair)
     else:
-        return (
-            (x1_min, x1_max),
-            (x2_min, x2_max),
-        )
+        return (x1_pair, x2_pair)
 
 
 def get_slice_labels(
@@ -227,7 +232,7 @@ def slice_3d_farray(
     *,
     farray_3d: numpy.ndarray,
     axis_to_slice: cartesian_axes.CartesianAxis_3D,
-    uniform_domain: domain_models.UniformDomain_3D,
+    uniform_grid_domain: domain_models.UniformGridDomain_3D,
     comp_latex_label: latex_labels.LatexLabel,
     sim_time: float,
     step_index: find_snapshots.StepIndex,
@@ -241,7 +246,7 @@ def slice_3d_farray(
     else:
         sarray_2d = farray_3d[num_cells_x0 // 2, :, :]
     axis_bounds = get_slice_bounds(
-        uniform_domain=uniform_domain,
+        uniform_grid_domain=uniform_grid_domain,
         axis_to_slice=axis_to_slice,
     )
     min_value, max_value = _compute_min_max(sarray_2d=sarray_2d)
@@ -286,13 +291,27 @@ class GenerateFieldSlices:
         show_colorbar_label: bool = True,
         hide_annotations: bool = False,
     ) -> None:
+        (axis0_lower, axis0_upper), (axis1_lower, axis1_upper) = field_slice.axis_bounds
+        array_axes = plot_data.ArrayAxes(
+            data_format="xy",
+            axis0_bounds=bounds_types.StrictlyIncreasingBounds(
+                lower=axis0_lower,
+                upper=axis0_upper,
+            ),
+            axis1_bounds=bounds_types.StrictlyIncreasingBounds(
+                lower=axis1_lower,
+                upper=axis1_upper,
+            ),
+        )
         palette = plot_data.plot_2d_array(
             panel=panel,
             array_2d=field_slice.sarray_2d,
-            data_format="xy",
+            array_axes=array_axes,
             data_aspect_ratio="equal",
-            axis_ranges=field_slice.axis_bounds,
-            colorbar_range=(field_slice.min_value, field_slice.max_value),
+            colorbar_bounds=bounds_types.IncreasingBounds(
+                lower=field_slice.min_value,
+                upper=field_slice.max_value,
+            ),
             palette_config=palette_config,
             add_colorbar=False,
         )
@@ -349,13 +368,13 @@ class GenerateFieldSlices:
                 snapshot_dir=snapshot_dir,
                 verbose=False,
         ) as quokka_snapshot:
-            uniform_domain = quokka_snapshot.load_3d_uniform_domain(amr_level=amr_level)
+            uniform_grid_domain = quokka_snapshot.load_3d_uniform_grid_domain(amr_level=amr_level)
             field_3d = self.field_args.registered_field.load(
                 quokka_snapshot=quokka_snapshot,
                 amr_level=amr_level,
             )
         return SnapshotData(
-            uniform_domain=uniform_domain,
+            uniform_grid_domain=uniform_grid_domain,
             field_3d=field_3d,
         )
 
@@ -373,7 +392,7 @@ class GenerateFieldSlices:
             return [
                 FieldComp(
                     sarray_3d=sarray_3d,
-                    latex_label=field_models.get_label(field_3d),
+                    latex_label=field_models.get_sfield_latex_label(sfield_3d=field_3d),
                 ),
             ]
         elif isinstance(field_3d, field_models.VectorField_3D):
@@ -388,7 +407,7 @@ class GenerateFieldSlices:
             return [
                 FieldComp(
                     sarray_3d=varray_3d[_axis_to_index(axis=comp_axis)],
-                    latex_label=field_models.get_vcomp_label(
+                    latex_label=field_models.get_vcomp_latex_label(
                         vfield_3d=field_3d,
                         comp_axis=comp_axis,
                     ),
@@ -402,7 +421,7 @@ class GenerateFieldSlices:
         self,
         *,
         field_comps: list[FieldComp],
-        uniform_domain: domain_models.UniformDomain_3D,
+        uniform_grid_domain: domain_models.UniformGridDomain_3D,
         sim_time: float,
         step_index: find_snapshots.StepIndex,
     ) -> list[SlicedComp]:
@@ -414,7 +433,7 @@ class GenerateFieldSlices:
                     slice_3d_farray(
                         farray_3d=field_comp.sarray_3d,
                         axis_to_slice=axis_to_slice,
-                        uniform_domain=uniform_domain,
+                        uniform_grid_domain=uniform_grid_domain,
                         comp_latex_label=field_comp.latex_label,
                         sim_time=sim_time,
                         step_index=step_index,
@@ -475,13 +494,13 @@ class GenerateFieldSlices:
                 verbose=False,
         ) as quokka_snapshot:
             sim_time = quokka_snapshot.sim_time
-            uniform_domain = quokka_snapshot.load_3d_uniform_domain(amr_level=0)
+            uniform_grid_domain = quokka_snapshot.load_3d_uniform_grid_domain(amr_level=0)
             for axis_to_slice in self.axes_to_slice:
-                axis_min, axis_max = uniform_domain.domain_bounds[
+                sliced_axis_bounds = uniform_grid_domain.domain_bounds[
                     cartesian_axes.get_axis_index(axis_to_slice)]
-                slice_coordinate = (axis_min + axis_max) / 2.0
+                slice_coordinate = (sliced_axis_bounds.lower + sliced_axis_bounds.upper) / 2.0
                 axis_bounds = get_slice_bounds(
-                    uniform_domain=uniform_domain,
+                    uniform_grid_domain=uniform_grid_domain,
                     axis_to_slice=axis_to_slice,
                 )
                 native_result = registered_field.load_native_slice(
@@ -578,9 +597,12 @@ class GenerateFieldSlices:
                     field_slice=field_slice,
                     plane_latex_label=get_slice_plane_label(axis_to_slice=axis_to_slice),
                     comp_latex_label=sliced_comp.comp_latex_label,
-                    palette_config=add_color.resolve_continuous_palette_config(
+                    palette_config=add_color.create_continuous_palette_config(
                         pivot_value=pivot_value,
-                        value_range=(field_slice.min_value, field_slice.max_value),
+                        value_bounds=bounds_types.IncreasingBounds(
+                            lower=field_slice.min_value,
+                            upper=field_slice.max_value,
+                        ),
                         sequential_palette_name=field_palettes.SEQUENTIAL_PALETTE_NAME,
                         diverging_palette_name=field_palettes.DIVERGING_PALETTE_NAME,
                     ),
@@ -675,7 +697,7 @@ class GenerateFieldSlices:
         self,
         *,
         field_comps: list[FieldComp],
-        uniform_domain: domain_models.UniformDomain_3D,
+        uniform_grid_domain: domain_models.UniformGridDomain_3D,
         sim_time: float,
         step_index: find_snapshots.StepIndex,
         padded_step_index_string: str,
@@ -686,7 +708,7 @@ class GenerateFieldSlices:
                 field_slice = slice_3d_farray(
                     farray_3d=field_comp.sarray_3d,
                     axis_to_slice=axis_to_slice,
-                    uniform_domain=uniform_domain,
+                    uniform_grid_domain=uniform_grid_domain,
                     comp_latex_label=field_comp.latex_label,
                     sim_time=sim_time,
                     step_index=step_index,
@@ -749,7 +771,7 @@ class GenerateFieldSlices:
                     sarray_2d = field_slice.sarray_2d
                 else:
                     sarray_2d = numpy.abs(field_slice.sarray_2d)
-                log10_sarray_2d = compute_array_stats.compute_safe_log10(sarray_2d)
+                log10_sarray_2d = guard_nonfinite_values.compute_safe_log10(sarray_2d)
                 min_value, max_value = _compute_min_max(sarray_2d=log10_sarray_2d)
                 log10_sliced_by_axis[axis_to_slice] = FieldSlice(
                     sarray_2d=log10_sarray_2d,
@@ -785,11 +807,9 @@ class GenerateFieldSlices:
         if self.apply_log10_plot:
             sliced_comps = self._apply_log10_transform(sliced_comps=sliced_comps)
             if not sliced_comps:
-                manage_log.log_hint(
-                    text=(
-                        f"Skipping `{self.field_args.registered_field.name}` at snapshot {step_index.value}: "
-                        f"all components are exactly zero, so there is no data to safely log10."
-                    ),
+                manage_log.log_note(
+                    f"Skipping `{self.field_args.registered_field.name}` at snapshot {step_index.value}: "
+                    f"all components are exactly zero, so there is no data to safely log10.",
                 )
                 return
         num_rows = len(sliced_comps)
@@ -810,7 +830,7 @@ class GenerateFieldSlices:
         figure_path = figures_dir / self._get_figure_file_name(
             padded_step_index_string=padded_step_index_string,
         )
-        manage_figure.save_figure(
+        manage_figure.save_and_close_figure(
             figure=figure,
             figure_path=figure_path,
             verbose=verbose,
@@ -844,11 +864,9 @@ class GenerateFieldSlices:
             if figure_is_needed and not data_is_needed and data_is_complete:
                 ## cheap path: reconstruct the figure from already-saved data, skip the raw snapshot entirely
                 assert comp_axes is not None
-                manage_log.log_hint(
-                    text=(
-                        f"`{self.field_args.registered_field.name}` at snapshot {step_index.value}: "
-                        f"building figure from saved data, skipping the raw snapshot."
-                    ),
+                manage_log.log_note(
+                    f"`{self.field_args.registered_field.name}` at snapshot {step_index.value}: "
+                    f"building figure from saved data, skipping the raw snapshot.",
                 )
                 sliced_comps, sim_time = self._load_sliced_comps(
                     comp_axes=comp_axes,
@@ -890,7 +908,7 @@ class GenerateFieldSlices:
                 if data_is_needed:
                     self._save_field_comps(
                         field_comps=field_comps,
-                        uniform_domain=snapshot_data.uniform_domain,
+                        uniform_grid_domain=snapshot_data.uniform_grid_domain,
                         sim_time=snapshot_data.sim_time,
                         step_index=step_index,
                         padded_step_index_string=padded_step_index_string,
@@ -899,7 +917,7 @@ class GenerateFieldSlices:
                 if figure_is_needed:
                     sliced_comps = self._slice_field_comps(
                         field_comps=field_comps,
-                        uniform_domain=snapshot_data.uniform_domain,
+                        uniform_grid_domain=snapshot_data.uniform_grid_domain,
                         sim_time=snapshot_data.sim_time,
                         step_index=step_index,
                     )
@@ -1079,18 +1097,16 @@ def animate_saved_figures(
         else:
             field_tag = field_name
         figure_prefix = f"{field_tag}-slice-index="
-        figure_paths = manage_io.filter_directory(
+        figure_paths = manage_io.get_matching_directory_entries(
             directory=figures_dir,
             prefix=figure_prefix,
             suffix=".png",
             include_folders=False,
         )
         if len(figure_paths) < 3:
-            manage_log.log_hint(
-                text=(
-                    f"Skipping animation for `{field_tag}`: "
-                    f"found {len(figure_paths)} frame(s), but need at least 3."
-                ),
+            manage_log.log_note(
+                f"Skipping animation for `{field_tag}`: "
+                f"found {len(figure_paths)} frame(s), but need at least 3.",
             )
             continue
         video_path = figures_dir / f"{field_tag}-slices.mp4"

@@ -9,11 +9,10 @@ import argparse
 import typing
 
 ## personal
-from jormi.ww_fields.fields_3d import (
+from jormi.ww_fields.uniform_grid.fields_3d import (
     field_models,
     field_operators,
 )
-from jormi.ww_io import manage_log
 from jormi.ww_plots import style_figure
 from jormi.ww_validation import validate_types
 
@@ -123,7 +122,6 @@ class DiagnosticPipeline:
 
 
 def main():
-    manage_log.set_block_width_mode(manage_log.BlockWidthMode.PRACTICAL)
     style_figure.set_figure_params()
     parser = argparse.ArgumentParser(
         description="Generate a time-evolving statistic of Quokka snapshots.",

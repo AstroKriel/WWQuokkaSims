@@ -14,8 +14,9 @@ import unittest.mock
 import numpy
 
 ## personal
-from jormi.ww_fields.fields_3d import domain_models, field_models
+from jormi.ww_fields.uniform_grid.fields_3d import domain_models, field_models
 from jormi.ww_plots import latex_labels
+from jormi.ww_types import bounds_types
 
 ## local
 from ww_quokka_sims.sim_io.field_diagnostics import time_series
@@ -32,14 +33,18 @@ def _make_scalar_field(
     value: float = 1.0,
     sim_time: float = 0.5,
 ) -> field_models.ScalarField_3D:
-    uniform_domain_3d = domain_models.UniformDomain_3D(
+    unit_bounds = bounds_types.StrictlyIncreasingBounds(
+        lower=0.0,
+        upper=1.0,
+    )
+    uniform_grid_domain_3d = domain_models.UniformGridDomain_3D(
         periodicity=(True, True, True),
-        domain_bounds=((0.0, 1.0), (0.0, 1.0), (0.0, 1.0)),
+        domain_bounds=(unit_bounds, unit_bounds, unit_bounds),
         resolution=(2, 2, 2),
     )
     return field_models.ScalarField_3D.from_3d_sarray(
         sarray_3d=numpy.full((2, 2, 2), value),
-        uniform_domain_3d=uniform_domain_3d,
+        uniform_grid_domain_3d=uniform_grid_domain_3d,
         field_name="density",
         latex_label=latex_label,
         sim_time=sim_time,
