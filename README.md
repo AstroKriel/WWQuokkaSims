@@ -1,6 +1,6 @@
-# Working With Quokka Sims
+# Working With Quokka Simulations
 
-`ww_quokka_sims` loads [Quokka](https://github.com/quokka-astro/quokka) snapshots into [jormi](https://github.com/AstroKriel/PythonHelpers) field types, derives the common MHD quantities, and sets up standard MHD test problems. It also installs command line tools for common diagnostics, such as slices, spectra, PDFs and time series; run any of them with `-h` for usage.
+`ww_quokka_sims` reads [Quokka](https://github.com/quokka-astro/quokka) snapshots into [jormi](https://github.com/AstroKriel/PythonHelpers) field types, either at their native AMR resolution or on the uniform base grid. On top of the stored fields, it derives a growing set of others, such as energies, vorticity, helicities and Helmholtz decompositions, and it sets up test problems. It also comes with command line tools that make slices, spectra, PDFs and time series from a run. Pass `-h` to any script for usage details.
 
 ## Getting set up
 
