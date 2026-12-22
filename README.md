@@ -5,8 +5,8 @@
 ## Getting set up
 
 ```bash
-git clone git@github.com:AstroKriel/WWQuokkaSims.git ww-quokka-sims
-cd ww-quokka-sims
+git clone git@github.com:AstroKriel/WWQuokkaSims.git
+cd WWQuokkaSims
 uv sync
 ```
 
