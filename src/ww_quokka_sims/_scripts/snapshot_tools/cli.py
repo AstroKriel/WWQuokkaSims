@@ -377,10 +377,10 @@ def base_parser(
             ),
         )
     if allow_amr_leaves:
-        amr_leaves_field_list = ww_lists.format_list_as_string(
+        amr_leaf_field_list = ww_lists.format_list_as_string(
             elems=sorted(
                 field_name for field_name, registered_field in field_registry.REGISTERED_FIELD_LOOKUP.items()
-                if registered_field.amr_leaves_loader_fn is not None
+                if registered_field.amr_leaf_loader_fn is not None
             ),
         )
         parser.add_argument(
@@ -390,7 +390,7 @@ def base_parser(
             help=(
                 "Pool every leaf cell's value across the full AMR hierarchy at its own native "
                 "resolution, instead of reading a single-resolution whole-domain array; ignores "
-                f"--amr-level (every level is read natively). Supported fields: {amr_leaves_field_list}. "
+                f"--amr-level (every level is read natively). Supported fields: {amr_leaf_field_list}. "
                 "Default: False."
             ),
         )

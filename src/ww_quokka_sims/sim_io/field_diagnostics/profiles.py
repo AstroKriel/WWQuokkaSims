@@ -325,7 +325,7 @@ class CompProfile:
     comp_latex_label: latex_labels.LatexLabel
     axis_labels: list[cartesian_axes.AxisLike_3D]
     domain_array_by_axis: list[numpy.ndarray]
-    values_array_by_axis: list[numpy.ndarray]
+    value_array_by_axis: list[numpy.ndarray]
 
     @property
     def num_axes(
@@ -345,7 +345,7 @@ class CompProfile:
         *,
         axis_index: int,
     ) -> numpy.ndarray:
-        return self.values_array_by_axis[axis_index]
+        return self.value_array_by_axis[axis_index]
 
 
 ##
@@ -450,12 +450,12 @@ class ComputeCompProfiles:
         step_index = find_snapshots.StepIndex.from_value(step_index_value=0)
         if "field_comps" not in first_raw:
             domain_array_by_axis: list[numpy.ndarray] = []
-            values_array_by_axis: list[numpy.ndarray] = []
+            value_array_by_axis: list[numpy.ndarray] = []
             comp_latex_label: latex_labels.LatexLabel | None = None
             for data_path in data_paths:
                 scalar_field_profile = ScalarFieldProfile.load_from_file(file_path=data_path)
                 domain_array_by_axis.append(scalar_field_profile.position)
-                values_array_by_axis.append(scalar_field_profile.field_value)
+                value_array_by_axis.append(scalar_field_profile.field_value)
                 comp_latex_label = scalar_field_profile.field_latex_label
                 sim_time = scalar_field_profile.sim_time
                 step_index = scalar_field_profile.step_index
@@ -468,7 +468,7 @@ class ComputeCompProfiles:
                     comp_latex_label=comp_latex_label,
                     axis_labels=list(self.axes_to_slice),
                     domain_array_by_axis=domain_array_by_axis,
-                    values_array_by_axis=values_array_by_axis,
+                    value_array_by_axis=value_array_by_axis,
                 ),
             ]
             return comp_profiles, sim_time
@@ -502,7 +502,7 @@ class ComputeCompProfiles:
                     comp_latex_label=per_comp_latex_label[key],
                     axis_labels=list(self.axes_to_slice),
                     domain_array_by_axis=per_comp_domain[key],
-                    values_array_by_axis=per_comp_values[key],
+                    value_array_by_axis=per_comp_values[key],
                 ) for key in comp_keys
             ]
             return comp_profiles, sim_time
@@ -561,7 +561,7 @@ class ComputeCompProfiles:
         assert sim_time is not None
         axis_labels = list(self.axes_to_slice)
         domain_array_by_axis: list[numpy.ndarray] = []
-        values_array_by_axis: list[numpy.ndarray] = []
+        value_array_by_axis: list[numpy.ndarray] = []
         for axis_to_slice in axis_labels:
             x_positions = self._compute_cell_centers(
                 uniform_grid_domain_3d=uniform_grid_domain_3d,
@@ -572,7 +572,7 @@ class ComputeCompProfiles:
                 axis_to_slice=axis_to_slice,
             )
             domain_array_by_axis.append(x_positions)
-            values_array_by_axis.append(field_profile)
+            value_array_by_axis.append(field_profile)
         return [
             CompProfile(
                 sim_time=sim_time,
@@ -581,7 +581,7 @@ class ComputeCompProfiles:
                 comp_latex_label=field_models.get_sfield_latex_label(sfield_3d=sfield_3d),
                 axis_labels=axis_labels,
                 domain_array_by_axis=domain_array_by_axis,
-                values_array_by_axis=values_array_by_axis,
+                value_array_by_axis=value_array_by_axis,
             ),
         ]
 
@@ -608,7 +608,7 @@ class ComputeCompProfiles:
                 comp_axis=comp_name,
             )
             domain_array_by_axis: list[numpy.ndarray] = []
-            values_array_by_axis: list[numpy.ndarray] = []
+            value_array_by_axis: list[numpy.ndarray] = []
             for axis_to_slice in axis_labels:
                 x_positions = self._compute_cell_centers(
                     uniform_grid_domain_3d=uniform_grid_domain_3d,
@@ -621,7 +621,7 @@ class ComputeCompProfiles:
                     axis_to_slice=axis_to_slice,
                 )
                 domain_array_by_axis.append(x_positions)
-                values_array_by_axis.append(comp_sarray_1d)
+                value_array_by_axis.append(comp_sarray_1d)
             comp_profile = CompProfile(
                 sim_time=sim_time,
                 step_index=step_index,
@@ -629,7 +629,7 @@ class ComputeCompProfiles:
                 comp_latex_label=comp_latex_label,
                 axis_labels=axis_labels,
                 domain_array_by_axis=domain_array_by_axis,
-                values_array_by_axis=values_array_by_axis,
+                value_array_by_axis=value_array_by_axis,
             )
             comp_profiles.append(comp_profile)
         return comp_profiles

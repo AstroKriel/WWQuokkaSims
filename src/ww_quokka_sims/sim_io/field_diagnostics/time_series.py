@@ -284,11 +284,15 @@ class GenerateTimeSeries:
                 numpy.asarray([], dtype=float),
             )
         else:
-            time_array = validate_arrays.as_1d_float64_array([time_point.sim_time for time_point in time_points])
-            values_array = validate_arrays.as_1d_float64_array([time_point.value for time_point in time_points])
+            time_array = validate_arrays.as_1d_float64_array(
+                [time_point.sim_time for time_point in time_points]
+            )
+            value_array = validate_arrays.as_1d_float64_array(
+                [time_point.value for time_point in time_points]
+            )
             return (
                 time_array,
-                values_array,
+                value_array,
             )
 
     def _save(
@@ -300,13 +304,13 @@ class GenerateTimeSeries:
             directory=self.data_dir,
             verbose=False,
         )
-        time_array, values_array = self._as_arrays(time_points=time_series.get_sorted_time_points())
+        time_array, value_array = self._as_arrays(time_points=time_series.get_sorted_time_points())
         json_io.save_dict_to_json_file(
             file_path=self.data_dir /
             f"{self.registered_field.name}-{self.field_statistic.name}-time_series.json",
             input_dict={
                 "sim_times": time_array,
-                "values": values_array,
+                "values": value_array,
                 "field_name": self.registered_field.name,
                 "statistic_name": self.field_statistic.name,
                 "latex_label": time_series.latex_label.content,
@@ -321,7 +325,7 @@ class GenerateTimeSeries:
         time_series: TimeSeries,
     ) -> None:
         figure, panel = manage_figure.create_figure()
-        time_array, values_array = self._as_arrays(time_points=time_series.get_sorted_time_points())
+        time_array, value_array = self._as_arrays(time_points=time_series.get_sorted_time_points())
         if time_array.size == 0:
             annotate_panel.add_text(
                 panel=panel,
@@ -336,15 +340,15 @@ class GenerateTimeSeries:
             figure_name = f"{self.registered_field.name}-{self.field_statistic.name}-time_series.png"
             if self.apply_log10_plot:
                 if self.registered_field.expected_properties.is_strictly_positive:
-                    values_array = guard_nonfinite_values.compute_safe_log10(values_array)
+                    value_array = guard_nonfinite_values.compute_safe_log10(value_array)
                 else:
-                    values_array = guard_nonfinite_values.compute_safe_log10(numpy.abs(values_array))
+                    value_array = guard_nonfinite_values.compute_safe_log10(numpy.abs(value_array))
                 ylabel_content = rf"\log_{{10}}\big({ylabel_content}\big)"
                 figure_name = f"log10_{figure_name}"
             y_latex_label = latex_labels.LatexLabel(content=ylabel_content)
             panel.plot(
                 time_array,
-                values_array,
+                value_array,
                 color="black",
                 marker="o",
                 ls="-",

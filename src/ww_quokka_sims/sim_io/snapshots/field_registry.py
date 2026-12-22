@@ -43,7 +43,7 @@ class RegisteredField:
     expected_properties: ExpectedProperties
     latex_label: latex_labels.LatexLabel
     field_loader_fn: collections_abc.Callable | None = None
-    amr_leaves_loader_fn: collections_abc.Callable | None = None
+    amr_leaf_loader_fn: collections_abc.Callable | None = None
     native_slice_loader_fn: collections_abc.Callable | None = None
 
     def load(
@@ -91,12 +91,12 @@ class RegisteredField:
         Load this field at every leaf cell across the full AMR hierarchy, each at its own
         native resolution (never resampled onto one uniform grid).
 
-        Only supported for fields registered with an `amr_leaves_loader_fn`; see
+        Only supported for fields registered with an `amr_leaf_loader_fn`; see
         `validate_fields_support_amr_leaves` to check a batch of field names upfront.
         """
-        if self.amr_leaves_loader_fn is None:
+        if self.amr_leaf_loader_fn is None:
             raise ValueError(f"`{self.name}` does not support AMR-leaf loading.")
-        return self.amr_leaves_loader_fn(quokka_snapshot)
+        return self.amr_leaf_loader_fn(quokka_snapshot)
 
     def load_native_slice(
         self,
@@ -138,7 +138,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=None,
                 is_strictly_positive=True,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_density_amr_leaves,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_density_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_density_native_slice,
         ),
         RegisteredField(
@@ -149,7 +149,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=0.0,
                 is_strictly_positive=False,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_velocity_amr_leaves_by_axis,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_velocity_amr_leaves_by_axis,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_velocity_native_slice_by_axis,
         ),
         RegisteredField(
@@ -160,7 +160,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=None,
                 is_strictly_positive=True,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_velocity_magnitude_amr_leaves,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_velocity_magnitude_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_velocity_magnitude_native_slice,
         ),
         RegisteredField(
@@ -171,7 +171,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=0.0,
                 is_strictly_positive=False,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_magnetic_amr_leaves_by_axis,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_magnetic_amr_leaves_by_axis,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_magnetic_native_slice_by_axis,
         ),
         RegisteredField(
@@ -182,7 +182,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=None,
                 is_strictly_positive=True,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_total_energy_amr_leaves,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_total_energy_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_total_energy_native_slice,
         ),
         RegisteredField(
@@ -193,7 +193,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=None,
                 is_strictly_positive=True,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_internal_energy_amr_leaves,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_internal_energy_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_internal_energy_native_slice,
         ),
         RegisteredField(
@@ -204,7 +204,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=None,
                 is_strictly_positive=True,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_kinetic_energy_amr_leaves,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_kinetic_energy_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_kinetic_energy_native_slice,
         ),
         RegisteredField(
@@ -242,7 +242,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=None,
                 is_strictly_positive=True,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_magnetic_energy_amr_leaves,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_magnetic_energy_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_magnetic_energy_native_slice,
         ),
         RegisteredField(
@@ -253,7 +253,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=1.0,
                 is_strictly_positive=True,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_energy_ratio_amr_leaves,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_energy_ratio_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_energy_ratio_native_slice,
         ),
         RegisteredField(
@@ -264,7 +264,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=1.0,
                 is_strictly_positive=True,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_plasma_beta_amr_leaves,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_plasma_beta_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_plasma_beta_native_slice,
         ),
         RegisteredField(
@@ -275,7 +275,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=None,
                 is_strictly_positive=True,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_pressure_amr_leaves,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_pressure_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_pressure_native_slice,
         ),
         RegisteredField(
@@ -322,7 +322,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=0.0,
                 is_strictly_positive=False,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_magnetic_divergence_amr_leaves,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_magnetic_divergence_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_magnetic_divergence_native_slice,
         ),
         RegisteredField(
@@ -332,7 +332,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=None,
                 is_strictly_positive=True,
             ),
-            amr_leaves_loader_fn=(
+            amr_leaf_loader_fn=(
                 load_snapshot.QuokkaSnapshot.load_3d_magnetic_divergence_dimensionless_amr_leaves
             ),
             native_slice_loader_fn=(
@@ -347,7 +347,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=None,
                 is_strictly_positive=True,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_current_density_magnitude_amr_leaves,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_current_density_magnitude_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_current_density_magnitude_native_slice,
         ),
         RegisteredField(
@@ -358,7 +358,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=0.0,
                 is_strictly_positive=False,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_current_density_amr_leaves_by_axis,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_current_density_amr_leaves_by_axis,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_current_density_native_slice_by_axis,
         ),
     )
@@ -411,13 +411,13 @@ def validate_fields_support_amr_leaves(
     *,
     field_names: list[str] | tuple[str, ...],
 ) -> None:
-    """Ensure every name in `field_names` has a registered `amr_leaves_loader_fn`; lists every
+    """Ensure every name in `field_names` has a registered `amr_leaf_loader_fn`; lists every
     unsupported field at once (not just the first one hit), so a multi-field request fails
     upfront and completely instead of partway through processing. Assumes `field_names` are
     already known-registered (see `validate_fields`)."""
     unsupported_field_names = sorted(
         field_name for field_name in field_names
-        if REGISTERED_FIELD_LOOKUP[field_name].amr_leaves_loader_fn is None
+        if REGISTERED_FIELD_LOOKUP[field_name].amr_leaf_loader_fn is None
     )
     if unsupported_field_names:
         raise ValueError(f"the following fields do not support AMR-leaf loading: {unsupported_field_names}.")

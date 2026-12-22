@@ -216,7 +216,7 @@ class TestValidateFieldsAllowedTypes(unittest.TestCase):
 
 class TestValidateFieldsSupportAmrLeaves(unittest.TestCase):
 
-    def test_accepts_field_with_amr_leaves_loader(
+    def test_accepts_field_with_amr_leaf_loader(
         self,
     ):
         field_registry.validate_fields_support_amr_leaves(field_names=["density"])
@@ -226,7 +226,7 @@ class TestValidateFieldsSupportAmrLeaves(unittest.TestCase):
     ):
         field_registry.validate_fields_support_amr_leaves(field_names=["current_density", "current_density_magnitude"])
 
-    def test_rejects_field_without_amr_leaves_loader(
+    def test_rejects_field_without_amr_leaf_loader(
         self,
     ):
         with self.assertRaises(ValueError):

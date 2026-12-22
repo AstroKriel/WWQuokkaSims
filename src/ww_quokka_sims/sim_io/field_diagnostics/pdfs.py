@@ -445,17 +445,17 @@ class ComputePDFs:
                 verbose=False,
         ) as quokka_snapshot:
             if self.use_amr_leaves:
-                amr_leaves_result = self.registered_field.load_amr_leaves(quokka_snapshot=quokka_snapshot)
+                amr_leaves = self.registered_field.load_amr_leaves(quokka_snapshot=quokka_snapshot)
                 sim_time = quokka_snapshot.sim_time
-                if isinstance(amr_leaves_result, dict):
+                if isinstance(amr_leaves, dict):
                     return self._compute_vfield_pdf_from_amr_leaves(
-                        amr_leaves_by_axis=amr_leaves_result,
+                        amr_leaves_by_axis=amr_leaves,
                         sim_time=sim_time,
                         step_index=step_index,
                     )
                 else:
                     return self._compute_sfield_pdf_from_amr_leaves(
-                        amr_leaves=amr_leaves_result,
+                        amr_leaves=amr_leaves,
                         sim_time=sim_time,
                         step_index=step_index,
                     )
