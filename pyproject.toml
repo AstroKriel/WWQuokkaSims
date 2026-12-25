@@ -33,7 +33,7 @@ quokka-inspect-snapshot = "ww_quokka_sims._scripts.snapshot_diagnostics.inspect_
 
 [tool.uv.sources]
 huginn = { git = "https://github.com/AstroKriel/TerminalInterface.git", rev = "03b5b1a4bbee4771d985cd5d5de55309b5e18615" }
-jormi = { git = "https://github.com/AstroKriel/PythonHelpers.git", rev = "3c033280a9debea7fe418c82ae4592087c9ef66a" }
+jormi = { git = "https://github.com/AstroKriel/PythonHelpers.git", rev = "a0c5cfa853866ecac4a9e7e196a119b1f5d9f641" }
 
 [dependency-groups]
 dev = [
