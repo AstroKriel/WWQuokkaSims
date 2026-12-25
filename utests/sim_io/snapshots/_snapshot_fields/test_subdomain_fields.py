@@ -15,7 +15,11 @@ from unittest import mock
 import numpy
 
 ## personal
-from jormi.ww_fields.uniform_grid.fields_3d import field_models
+from jormi.ww_fields.uniform_grid.fields_3d import (
+    domain_models,
+    field_models,
+)
+from jormi.ww_types import bounds_types
 
 ## local
 from utests.sim_io.snapshots import write_plotfile
@@ -49,12 +53,23 @@ def create_sarray_lookup(
     return sarray_lookup
 
 
+def create_subdomain(
+    *cell_range: slice,
+    snapshot: load_snapshot.QuokkaSnapshot,
+) -> domain_models.Subdomain_3D:
+    range_0, range_1, range_2 = cell_range
+    return domain_models.Subdomain_3D(
+        full_domain=snapshot.load_3d_uniform_grid_domain(),
+        cell_range=(range_0, range_1, range_2),
+    )
+
+
 ##
 ## === TEST SUITE
 ##
 
 
-class TestLoadFlowSlab(unittest.TestCase):
+class TestLoadSubdomainFields(unittest.TestCase):
 
     tmp_dir: tempfile.TemporaryDirectory[str]  # pyright: ignore[reportUninitializedInstanceVariable]
 
@@ -80,45 +95,47 @@ class TestLoadFlowSlab(unittest.TestCase):
             verbose=False,
         )
 
-    def test_slabs_put_together_match_whole_domain_loaders(
+    def test_matches_whole_domain_loaders(
         self,
     ):
         snapshot = self._write_snapshot(sarray_lookup=create_sarray_lookup(has_b_field=True))
+        whole = slice(0, NUM_CELLS)
         with snapshot:
             rho_sarray_3d = field_models.extract_3d_sarray(snapshot.load_3d_density_sfield())
             v_varray_3d = field_models.extract_3d_varray(snapshot.compute_velocity_vfield())
             b_varray_3d = field_models.extract_3d_varray(snapshot.load_3d_magnetic_vfield())
             p_sarray_3d = field_models.extract_3d_sarray(snapshot.compute_pressure_sfield(gamma=GAMMA))
-            ## planes per slab: aligned with the boxes, inside them, uneven, and one slab for everything
-            for edges in ((0, 8, 16), (0, 4, 8, 12, 16), (0, 5, 11, 16), (0, 16)):
-                with self.subTest(edges=edges):
-                    slabs = [
-                        snapshot.load_flow_slab(
-                            planes=slice(_start, _stop),
-                            gamma=GAMMA,
-                        ) for _start, _stop in zip(edges[:-1], edges[1:], strict=True)
-                    ]
+            for cell_range in (
+                ## some planes: aligned with the boxes, inside them, and across their edges
+                (slice(0, 8), whole, whole),
+                (slice(4, 8), whole, whole),
+                (slice(5, 11), whole, whole),
+                (whole, whole, whole),
+                ## a region that is cut along every axis
+                (slice(5, 11), slice(0, 3), slice(7, 16)),
+            ):
+                with self.subTest(cell_range=cell_range):
+                    fields = snapshot.load_subdomain_fields(
+                        subdomain_3d=create_subdomain(*cell_range, snapshot=snapshot),
+                        gamma=GAMMA,
+                    )
+                    assert fields.magnetic_vfield_3d is not None
+                    assert fields.pressure_sfield_3d is not None
                     numpy.testing.assert_array_equal(
-                        numpy.concatenate([_slab.rho_sarray_3d for _slab in slabs], axis=0),
-                        rho_sarray_3d,
+                        field_models.extract_3d_sarray(fields.density_sfield_3d),
+                        rho_sarray_3d[cell_range],
                     )
                     numpy.testing.assert_array_equal(
-                        numpy.concatenate([_slab.v_varray_3d for _slab in slabs], axis=1),
-                        v_varray_3d,
+                        field_models.extract_3d_varray(fields.velocity_vfield_3d),
+                        v_varray_3d[(slice(None), *cell_range)],
                     )
                     numpy.testing.assert_array_equal(
-                        numpy.concatenate(
-                            [_slab.b_varray_3d for _slab in slabs if _slab.b_varray_3d is not None],
-                            axis=1,
-                        ),
-                        b_varray_3d,
+                        field_models.extract_3d_varray(fields.magnetic_vfield_3d),
+                        b_varray_3d[(slice(None), *cell_range)],
                     )
                     numpy.testing.assert_allclose(
-                        numpy.concatenate(
-                            [_slab.p_sarray_3d for _slab in slabs if _slab.p_sarray_3d is not None],
-                            axis=0,
-                        ),
-                        p_sarray_3d,
+                        field_models.extract_3d_sarray(fields.pressure_sfield_3d),
+                        p_sarray_3d[cell_range],
                         rtol=1e-13,
                     )
 
@@ -127,50 +144,60 @@ class TestLoadFlowSlab(unittest.TestCase):
     ):
         sarray_lookup = create_sarray_lookup(has_b_field=True)
         snapshot = self._write_snapshot(sarray_lookup=sarray_lookup)
-        slab = snapshot.load_flow_slab(
-            planes=slice(3, 6),
+        subdomain_3d = create_subdomain(slice(3, 6), slice(0, 16), slice(0, 16), snapshot=snapshot)
+        fields = snapshot.load_subdomain_fields(
+            subdomain_3d=subdomain_3d,
             gamma=None,
         )
-        numpy.testing.assert_array_equal(slab.rho_sarray_3d, sarray_lookup["gasDensity"][3:6])
-        self.assertIsNone(slab.p_sarray_3d)
+        numpy.testing.assert_array_equal(
+            field_models.extract_3d_sarray(fields.density_sfield_3d),
+            sarray_lookup["gasDensity"][3:6],
+        )
+        self.assertEqual(fields.velocity_vfield_3d.domain, subdomain_3d)
+        self.assertEqual(fields.density_sfield_3d.sim_time, 0.5)
+        self.assertIsNone(fields.pressure_sfield_3d)
         self.assertFalse(snapshot.is_open)
 
     def test_hydro_snapshot_has_no_magnetic_field(
         self,
     ):
-        sarray_lookup = create_sarray_lookup(has_b_field=False)
-        snapshot = self._write_snapshot(sarray_lookup=sarray_lookup)
+        snapshot = self._write_snapshot(sarray_lookup=create_sarray_lookup(has_b_field=False))
         with snapshot:
-            slab = snapshot.load_flow_slab(
-                planes=slice(0, NUM_CELLS),
+            fields = snapshot.load_subdomain_fields(
+                subdomain_3d=create_subdomain(slice(0, 16), slice(0, 16), slice(0, 16), snapshot=snapshot),
                 gamma=GAMMA,
             )
             p_sarray_3d = field_models.extract_3d_sarray(snapshot.compute_pressure_sfield(gamma=GAMMA))
-        self.assertIsNone(slab.b_varray_3d)
-        assert slab.p_sarray_3d is not None
-        numpy.testing.assert_allclose(slab.p_sarray_3d, p_sarray_3d, rtol=1e-13)
+        self.assertIsNone(fields.magnetic_vfield_3d)
+        assert fields.pressure_sfield_3d is not None
+        numpy.testing.assert_allclose(
+            field_models.extract_3d_sarray(fields.pressure_sfield_3d),
+            p_sarray_3d,
+            rtol=1e-13,
+        )
 
     def test_single_precision_is_the_rounded_double(
         self,
     ):
         snapshot = self._write_snapshot(sarray_lookup=create_sarray_lookup(has_b_field=True))
         with snapshot:
-            double_slab = snapshot.load_flow_slab(
-                planes=slice(0, 8),
+            subdomain_3d = create_subdomain(slice(0, 8), slice(0, 16), slice(0, 16), snapshot=snapshot)
+            double_fields = snapshot.load_subdomain_fields(
+                subdomain_3d=subdomain_3d,
                 gamma=GAMMA,
             )
-            single_slab = snapshot.load_flow_slab(
-                planes=slice(0, 8),
+            single_fields = snapshot.load_subdomain_fields(
+                subdomain_3d=subdomain_3d,
                 gamma=GAMMA,
                 dtype=numpy.float32,
             )
-        for field_name in ("rho_sarray_3d", "v_varray_3d", "b_varray_3d", "p_sarray_3d"):
+        for field_name in ("density_sfield_3d", "velocity_vfield_3d", "magnetic_vfield_3d", "pressure_sfield_3d"):
             with self.subTest(field_name=field_name):
-                single_farray = getattr(single_slab, field_name)
+                single_farray = getattr(single_fields, field_name).fdata.farray
                 self.assertEqual(single_farray.dtype, numpy.float32)
                 numpy.testing.assert_array_equal(
                     single_farray,
-                    getattr(double_slab, field_name).astype(numpy.float32),
+                    getattr(double_fields, field_name).fdata.farray.astype(numpy.float32),
                 )
 
     def test_reads_only_overlapping_boxes_and_releases_them(
@@ -183,8 +210,8 @@ class TestLoadFlowSlab(unittest.TestCase):
             )
             box_type = type(level0_boxes_in_snapshot[0].box)
             with mock.patch.object(box_type, "get_data", autospec=True, side_effect=box_type.get_data) as get_data:
-                _ = snapshot.load_flow_slab(
-                    planes=slice(9, 12),
+                _ = snapshot.load_subdomain_fields(
+                    subdomain_3d=create_subdomain(slice(9, 12), slice(0, 16), slice(0, 16), snapshot=snapshot),
                     gamma=GAMMA,
                 )
             first_planes_read = {int(_call.args[0].get_global_startindex()[0]) for _call in get_data.call_args_list}
@@ -194,16 +221,27 @@ class TestLoadFlowSlab(unittest.TestCase):
                 ## yt puts the box's own cell widths back when it clears, which hold one number each
                 self.assertNotIn("boxlib", {_field_key[0] for _field_key in level0_box.box.field_data})
 
-    def test_rejects_planes_outside_domain(
+    def test_rejects_a_subdomain_of_another_grid(
         self,
     ):
         snapshot = self._write_snapshot(sarray_lookup=create_sarray_lookup(has_b_field=False))
-        for planes in (slice(0, 17), slice(-1, 4), slice(4, 4), slice(None, 4), slice(0, 8, 2)):
-            with self.subTest(planes=planes), self.assertRaisesRegex(ValueError, "`planes` must"):
-                _ = snapshot.load_flow_slab(
-                    planes=planes,
-                    gamma=None,
-                )
+        unit_bounds = bounds_types.StrictlyIncreasingBounds(
+            lower=0.0,
+            upper=1.0,
+        )
+        subdomain_3d = domain_models.Subdomain_3D(
+            full_domain=domain_models.UniformGridDomain_3D(
+                periodicity=(True, True, True),
+                resolution=(32, 32, 32),
+                domain_bounds=(unit_bounds, unit_bounds, unit_bounds),
+            ),
+            cell_range=(slice(0, 8), slice(0, 16), slice(0, 16)),
+        )
+        with self.assertRaisesRegex(ValueError, "snapshot's own domain"):
+            _ = snapshot.load_subdomain_fields(
+                subdomain_3d=subdomain_3d,
+                gamma=None,
+            )
 
     def test_rejects_bad_stored_values(
         self,
@@ -213,9 +251,10 @@ class TestLoadFlowSlab(unittest.TestCase):
                 sarray_lookup = create_sarray_lookup(has_b_field=False)
                 sarray_lookup["gasDensity"][1, 2, 3] = bad_value
                 snapshot = self._write_snapshot(sarray_lookup=sarray_lookup)
+                subdomain_3d = create_subdomain(slice(0, 4), slice(0, 16), slice(0, 16), snapshot=snapshot)
                 with self.assertRaisesRegex(ValueError, message):
-                    _ = snapshot.load_flow_slab(
-                        planes=slice(0, 4),
+                    _ = snapshot.load_subdomain_fields(
+                        subdomain_3d=subdomain_3d,
                         gamma=None,
                     )
                 self.tmp_dir.cleanup()

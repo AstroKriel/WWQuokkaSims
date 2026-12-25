@@ -7,4 +7,4 @@ from .derived_fields.derive_magnetic_fields import _DeriveMagneticFields as _Der
 from .derived_fields.derive_mhd_fields import _DeriveMHDFields as _DeriveMHDFields
 from .derived_fields.derive_velocity_fields import _DeriveVelocityFields as _DeriveVelocityFields
 from .stored_fields import _LoadStoredFields as _LoadStoredFields
-from .flow_slabs import _LoadFlowSlabs as _LoadFlowSlabs
+from .subdomain_fields import _LoadSubdomainFields as _LoadSubdomainFields
