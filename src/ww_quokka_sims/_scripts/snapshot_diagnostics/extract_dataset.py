@@ -22,7 +22,7 @@ from jormi.ww_validation import validate_types
 
 ## local
 from ww_quokka_sims._scripts.snapshot_tools import cli
-from ww_quokka_sims.sim_io.field_diagnostics import name_output_files
+from ww_quokka_sims.sim_io.field_diagnostics import check_saved_results, name_output_files
 from ww_quokka_sims.sim_io.snapshots import (
     field_registry,
     find_snapshots,
@@ -102,10 +102,7 @@ class FieldExtractor:
     ) -> str:
         field_name = self.field_args.registered_field.name
         padded_step_index_string = step_index.get_padded_string(index_width=index_width)
-        settings_tag = name_output_files.make_settings_tag(
-            amr_level=self.field_args.amr_level,
-            eos_tag=self.field_args.registered_field.eos_tag,
-        )
+        settings_tag = name_output_files.make_settings_tag(amr_level=self.field_args.amr_level)
         return f"{field_name}-index={padded_step_index_string}{settings_tag}.npz"
 
     def _load_field(
@@ -132,6 +129,7 @@ class FieldExtractor:
         step_index: find_snapshots.StepIndex,
         index_width: int,
         data_dir: pathlib.Path,
+        pressure_source: str | None,
     ) -> None:
         field_name = self.field_args.registered_field.name
         file_name = self._expected_file_name(
@@ -149,6 +147,7 @@ class FieldExtractor:
                 sim_time=sim_time,
                 step_index=step_index.value,
                 amr_level=self.field_args.amr_level,
+                **check_saved_results.make_pressure_source_entry(pressure_source=pressure_source),
             )
         elif isinstance(field, field_models.VectorField_3D):
             if not self.comps_to_extract:
@@ -168,6 +167,7 @@ class FieldExtractor:
                 sim_time=sim_time,
                 step_index=step_index.value,
                 amr_level=self.field_args.amr_level,
+                **check_saved_results.make_pressure_source_entry(pressure_source=pressure_source),
             )
         else:
             raise ValueError(f"{field_name} is an unrecognised field type.")
@@ -187,7 +187,11 @@ class FieldExtractor:
             step_index=step_index,
             index_width=index_width,
         )
-        if self.overwrite or not file_path.exists():
+        pressure_source = self.field_args.registered_field.read_pressure_source(snapshot_dir=snapshot_dir)
+        if self.overwrite or not check_saved_results.can_reuse_saved_result(
+                file_path=file_path,
+                pressure_source=pressure_source,
+        ):
             field = self._load_field(snapshot_dir=snapshot_dir)
             self._save_field(
                 field=field,
@@ -195,6 +199,7 @@ class FieldExtractor:
                 step_index=step_index,
                 index_width=index_width,
                 data_dir=data_dir,
+                pressure_source=pressure_source,
             )
 
 

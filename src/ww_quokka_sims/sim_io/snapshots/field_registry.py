@@ -7,6 +7,7 @@
 ## stdlib
 import dataclasses
 import inspect
+import pathlib
 
 from collections import abc as collections_abc
 
@@ -45,17 +46,22 @@ class RegisteredField:
     field_loader_fn: collections_abc.Callable | None = None
     amr_leaf_loader_fn: collections_abc.Callable | None = None
     native_slice_loader_fn: collections_abc.Callable | None = None
-    needs_eos: bool = False
+    needs_pressure: bool = False
 
-    @property
-    def eos_tag(
+    def read_pressure_source(
         self,
-    ) -> str:
-        """Part of an output file name that says where the equation of state came from; empty if none was used."""
-        if self.needs_eos:
-            return "-eos=snapshot"
+        *,
+        snapshot_dir: pathlib.Path,
+    ) -> str | None:
+        """Return what the pressure in this field is computed from, or `None` if the field does not depend on it."""
+        if self.needs_pressure:
+            with load_snapshot.QuokkaSnapshot(
+                    snapshot_dir=snapshot_dir,
+                    verbose=False,
+            ) as quokka_snapshot:
+                return quokka_snapshot.describe_pressure_source()
         else:
-            return ""
+            return None
 
     def _warn_about_bad_values(
         self,
@@ -299,7 +305,7 @@ REGISTERED_FIELD_LOOKUP = {
             ),
             amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_plasma_beta_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_plasma_beta_native_slice,
-            needs_eos=True,
+            needs_pressure=True,
         ),
         RegisteredField(
             name="pressure",
@@ -311,7 +317,7 @@ REGISTERED_FIELD_LOOKUP = {
             ),
             amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_pressure_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_pressure_native_slice,
-            needs_eos=True,
+            needs_pressure=True,
         ),
         RegisteredField(
             name="velocity_divergence",

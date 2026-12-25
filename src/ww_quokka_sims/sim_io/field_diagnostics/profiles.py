@@ -28,7 +28,7 @@ from jormi.ww_types import bounds_types
 from jormi.ww_validation import validate_arrays, validate_types
 
 ## local
-from ww_quokka_sims.sim_io.field_diagnostics import field_palettes, name_output_files
+from ww_quokka_sims.sim_io.field_diagnostics import check_saved_results, field_palettes, name_output_files
 from ww_quokka_sims.sim_io.snapshots import (
     field_registry,
     find_snapshots,
@@ -104,6 +104,7 @@ class ScalarFieldProfile:
     position: NDArray[numpy.floating]
     field_value: NDArray[numpy.floating]
     amr_level: int = 0
+    pressure_source: str | None = None
 
     def __post_init__(
         self,
@@ -143,6 +144,7 @@ class ScalarFieldProfile:
                 "position": self.position,
                 "field_value": self.field_value,
                 "amr_level": self.amr_level,
+                **check_saved_results.make_pressure_source_entry(pressure_source=self.pressure_source),
             },
             overwrite=True,
             verbose=False,
@@ -181,6 +183,7 @@ class ScalarFieldProfile:
             position=numpy.asarray(data["position"]),
             field_value=numpy.asarray(data["field_value"]),
             amr_level=int(data["amr_level"]),
+            pressure_source=data.get(check_saved_results.PRESSURE_SOURCE_KEY),
         )
 
 
@@ -218,6 +221,7 @@ class VectorFieldProfile:
     position: NDArray[numpy.floating]
     components: dict[cartesian_axes.CartesianAxis_3D, VectorComponent]
     amr_level: int = 0
+    pressure_source: str | None = None
 
     def __post_init__(
         self,
@@ -265,6 +269,7 @@ class VectorFieldProfile:
                     for comp_axis, component in self.components.items()
                 },
                 "amr_level": self.amr_level,
+                **check_saved_results.make_pressure_source_entry(pressure_source=self.pressure_source),
             },
             overwrite=True,
             verbose=False,
@@ -309,6 +314,7 @@ class VectorFieldProfile:
             position=numpy.asarray(data["position"]),
             components=components,
             amr_level=int(data["amr_level"]),
+            pressure_source=data.get(check_saved_results.PRESSURE_SOURCE_KEY),
         )
 
 
@@ -387,10 +393,7 @@ class ComputeCompProfiles:
         axis_label: str,
         padded_step_index_string: str,
     ) -> pathlib.Path:
-        settings_tag = name_output_files.make_settings_tag(
-            amr_level=self.amr_level,
-            eos_tag=self.registered_field.eos_tag,
-        )
+        settings_tag = name_output_files.make_settings_tag(amr_level=self.amr_level)
         return self.data_dir / f"{self.registered_field.name}-axis={axis_label}-index={padded_step_index_string}{settings_tag}.json"
 
     def _save_snapshot_data(
@@ -398,6 +401,7 @@ class ComputeCompProfiles:
         *,
         comp_profiles: list[CompProfile],
         padded_step_index_string: str,
+        pressure_source: str | None,
     ) -> None:
         is_scalar = comp_profiles[0].comp_name == self.registered_field.name
         sim_time = comp_profiles[0].sim_time
@@ -419,6 +423,7 @@ class ComputeCompProfiles:
                     position=comp_profile.get_domain(axis_index=axis_index),
                     field_value=comp_profile.get_values(axis_index=axis_index),
                     amr_level=self.amr_level,
+                    pressure_source=pressure_source,
                 ).save_to_file(file_path=file_path)
             else:
                 position = comp_profiles[0].get_domain(axis_index=axis_index)
@@ -438,6 +443,7 @@ class ComputeCompProfiles:
                     position=position,
                     components=components,
                     amr_level=self.amr_level,
+                    pressure_source=pressure_source,
                 ).save_to_file(file_path=file_path)
 
     def _load_snapshot_data(
@@ -684,7 +690,13 @@ class ComputeCompProfiles:
                     padded_step_index_string=padded_step_index_string,
                 ) for axis_to_slice in self.axes_to_slice
             ]
-            data_is_complete = all(data_path.exists() for data_path in data_paths)
+            pressure_source = self.registered_field.read_pressure_source(snapshot_dir=snapshot_dir)
+            data_is_complete = all(
+                check_saved_results.can_reuse_saved_result(
+                    file_path=data_path,
+                    pressure_source=pressure_source,
+                ) for data_path in data_paths
+            )
             if (not self.overwrite) and data_is_complete:
                 comp_profiles, _sim_time = self._load_snapshot_data(data_paths=data_paths)
             else:
@@ -700,6 +712,7 @@ class ComputeCompProfiles:
                     self._save_snapshot_data(
                         comp_profiles=comp_profiles,
                         padded_step_index_string=padded_step_index_string,
+                        pressure_source=pressure_source,
                     )
             all_comp_profiles.append(comp_profiles)
         all_comp_profiles.sort(key=lambda _comp_profiles: _comp_profiles[0].sim_time)
@@ -749,10 +762,7 @@ class GenerateCompProfiles:
         figures_dir: pathlib.Path,
         padded_step_index_string: str,
     ) -> pathlib.Path:
-        settings_tag = name_output_files.make_settings_tag(
-            amr_level=self.amr_level,
-            eos_tag=self.registered_field.eos_tag,
-        )
+        settings_tag = name_output_files.make_settings_tag(amr_level=self.amr_level)
         return figures_dir / f"{self.registered_field.name}-profile-index={padded_step_index_string}{settings_tag}.png"
 
     @staticmethod
@@ -938,7 +948,7 @@ class GenerateCompProfiles:
                     figures_dir=self.figures_dir,
                     padded_step_index_string=padded_step_index_string,
                 )
-                if self.overwrite or not figure_path.exists():
+                if self.overwrite or self.registered_field.needs_pressure or not figure_path.exists():
                     self._save_snapshot_figure(
                         comp_profiles=comp_profiles,
                         figure_path=figure_path,

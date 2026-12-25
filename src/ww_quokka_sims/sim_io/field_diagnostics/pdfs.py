@@ -29,7 +29,7 @@ from jormi.ww_types import bounds_types
 from jormi.ww_validation import validate_arrays, validate_types
 
 ## local
-from ww_quokka_sims.sim_io.field_diagnostics import field_palettes, name_output_files
+from ww_quokka_sims.sim_io.field_diagnostics import check_saved_results, field_palettes, name_output_files
 from ww_quokka_sims.sim_io.snapshots import (
     field_registry,
     find_snapshots,
@@ -46,6 +46,7 @@ _REQUIRED_METADATA_KEYS: set[str] = {"sim_time", "step_index", "use_log10_bins"}
 _METADATA_KEYS: set[str] = _REQUIRED_METADATA_KEYS | {
     "is_volume_weighted",
     "num_values_excluded",
+    check_saved_results.PRESSURE_SOURCE_KEY,
     "num_values_left_out",  # earlier name of `num_values_excluded`; ignored, so such a file is computed again
 }
 
@@ -60,6 +61,7 @@ class FieldPDF:
     use_log10_bins: bool = False
     is_volume_weighted: bool = False
     grouped_num_values_excluded: list[int] | None = None  # `None` if the file predates the count
+    pressure_source: str | None = None
 
     def __post_init__(
         self,
@@ -137,6 +139,7 @@ class FieldPDF:
             "step_index": self.step_index.value,
             "use_log10_bins": self.use_log10_bins,
             "is_volume_weighted": self.is_volume_weighted,
+            **check_saved_results.make_pressure_source_entry(pressure_source=self.pressure_source),
         }
         if self.grouped_num_values_excluded is not None:
             output_dict["num_values_excluded"] = self.grouped_num_values_excluded
@@ -199,6 +202,7 @@ class FieldPDF:
             use_log10_bins=use_log10_bins,
             is_volume_weighted=is_volume_weighted,
             grouped_num_values_excluded=input_dict.get("num_values_excluded"),
+            pressure_source=input_dict.get(check_saved_results.PRESSURE_SOURCE_KEY),
         )
 
 
@@ -239,20 +243,17 @@ def _make_settings_tag(
     use_amr_leaves: bool,
     amr_level: int,
     num_bins: int,
-    eos_tag: str,
 ) -> str:
     """AMR leaves pool the cells of every level, so `amr_level` does not change their PDF and is left out."""
     if use_amr_leaves:
         return name_output_files.make_settings_tag(
             amr_level=None,
             num_bins=num_bins,
-            eos_tag=eos_tag,
         )
     else:
         return name_output_files.make_settings_tag(
             amr_level=amr_level,
             num_bins=num_bins,
-            eos_tag=eos_tag,
         )
 
 
@@ -327,7 +328,6 @@ class ComputePDFs:
             use_amr_leaves=self.use_amr_leaves,
             amr_level=self.amr_level,
             num_bins=self.num_bins,
-            eos_tag=self.registered_field.eos_tag,
         )
         return self.data_dir / f"{data_tag}-pdf-index={padded_step_index_string}{settings_tag}.json"
 
@@ -615,8 +615,12 @@ class ComputePDFs:
             )
             padded_step_index_string = step_index.get_padded_string(index_width=self.index_width)
             data_path = self._get_data_path(padded_step_index_string=padded_step_index_string)
+            pressure_source = self.registered_field.read_pressure_source(snapshot_dir=snapshot_dir)
             field_pdf = None
-            if (not self.overwrite) and data_path.exists():
+            if (not self.overwrite) and check_saved_results.can_reuse_saved_result(
+                    file_path=data_path,
+                    pressure_source=pressure_source,
+            ):
                 field_pdf = FieldPDF.load_from_file(file_path=data_path)
                 if field_pdf.grouped_num_values_excluded is None:
                     ## saved before undefined values stopped the run, so it may silently be missing some
@@ -627,9 +631,12 @@ class ComputePDFs:
                     )
                     field_pdf = None
             if field_pdf is None:
-                field_pdf = self._compute_snapshot(
-                    snapshot_dir=snapshot_dir,
-                    step_index=step_index,
+                field_pdf = dataclasses.replace(
+                    self._compute_snapshot(
+                        snapshot_dir=snapshot_dir,
+                        step_index=step_index,
+                    ),
+                    pressure_source=pressure_source,
                 )
                 if self.save_data:
                     manage_io.create_directory(
@@ -859,14 +866,13 @@ class GeneratePDFs:
                 use_amr_leaves=self.use_amr_leaves,
                 amr_level=self.amr_level,
                 num_bins=self.num_bins,
-                eos_tag=self.registered_field.eos_tag,
             )
             for field_pdf in field_pdfs:
                 padded_step_index_string = field_pdf.step_index.get_padded_string(
                     index_width=self.index_width,
                 )
                 figure_path = self.figures_dir / f"{data_tag}-pdf-index={padded_step_index_string}{settings_tag}.png"
-                if self.overwrite or not figure_path.exists():
+                if self.overwrite or self.registered_field.needs_pressure or not figure_path.exists():
                     self._save_snapshot_figure(
                         field_pdf=field_pdf,
                         figure_path=figure_path,

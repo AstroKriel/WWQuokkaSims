@@ -27,7 +27,11 @@ from jormi.ww_plots import (
 from jormi.ww_validation import validate_arrays, validate_types
 
 ## local
-from ww_quokka_sims.sim_io.field_diagnostics import ensure_finite_fields, name_output_files
+from ww_quokka_sims.sim_io.field_diagnostics import (
+    check_saved_results,
+    ensure_finite_fields,
+    name_output_files,
+)
 from ww_quokka_sims.sim_io.snapshots import field_registry, load_snapshot
 
 ##
@@ -42,6 +46,7 @@ class TimePoint:
     field_name: str
     statistic_name: str
     latex_label: latex_labels.LatexLabel
+    pressure_source: str | None = None
 
     def save_to_file(
         self,
@@ -56,6 +61,7 @@ class TimePoint:
                 "field_name": self.field_name,
                 "statistic_name": self.statistic_name,
                 "latex_label": self.latex_label.content,
+                **check_saved_results.make_pressure_source_entry(pressure_source=self.pressure_source),
             },
             overwrite=True,
             verbose=False,
@@ -88,6 +94,7 @@ class TimePoint:
             field_name=data["field_name"],
             statistic_name=data["statistic_name"],
             latex_label=latex_labels.LatexLabel(content=data["latex_label"]),
+            pressure_source=data.get(check_saved_results.PRESSURE_SOURCE_KEY),
         )
 
 
@@ -161,6 +168,7 @@ class TimePointArgs:
     amr_level: int = 0
     use_chunked_reader: bool = False
     cache_path: pathlib.Path | None = None
+    pressure_source: str | None = None
 
 
 @typing.final
@@ -201,10 +209,7 @@ class GenerateTimeSeries:
         snapshot_dir: pathlib.Path,
     ) -> pathlib.Path:
         """Per-snapshot resume-cache path, hidden under `.cache/` so it is never mistaken for real output."""
-        settings_tag = name_output_files.make_settings_tag(
-            amr_level=self.amr_level,
-            eos_tag=self.registered_field.eos_tag,
-        )
+        settings_tag = name_output_files.make_settings_tag(amr_level=self.amr_level)
         return self.data_dir / ".cache" / "time_series" / self.field_statistic.name / f"{self.registered_field.name}-{snapshot_dir.name}{settings_tag}.json"
 
     @staticmethod
@@ -240,6 +245,7 @@ class GenerateTimeSeries:
             field_name=time_point_args.registered_field.name,
             statistic_name=time_point_args.field_statistic.name,
             latex_label=latex_label,
+            pressure_source=time_point_args.pressure_source,
         )
         if time_point_args.cache_path is not None:
             manage_io.create_directory(
@@ -257,8 +263,12 @@ class GenerateTimeSeries:
         for snapshot_dir in self.snapshot_dirs:
             snapshot_dir = pathlib.Path(snapshot_dir)
             cache_path = self._get_cache_path(snapshot_dir=snapshot_dir)
+            pressure_source = self.registered_field.read_pressure_source(snapshot_dir=snapshot_dir)
             time_point = None
-            if not (self.overwrite) and cache_path.exists():
+            if (not self.overwrite) and check_saved_results.can_reuse_saved_result(
+                    file_path=cache_path,
+                    pressure_source=pressure_source,
+            ):
                 time_point = TimePoint.load_from_file(file_path=cache_path)
                 if not numpy.isfinite(time_point.value):
                     ## saved before undefined values stopped the run; computing it again explains the problem
@@ -273,6 +283,7 @@ class GenerateTimeSeries:
                     amr_level=self.amr_level,
                     use_chunked_reader=self.use_chunked_reader,
                     cache_path=cache_path,
+                    pressure_source=pressure_source,
                 )
                 time_series_args.append(time_point_args)
         if (self.num_workers != 1) and (len(time_series_args) > 5):
@@ -322,17 +333,22 @@ class GenerateTimeSeries:
             directory=self.data_dir,
             verbose=False,
         )
-        time_array, value_array = self._as_arrays(time_points=time_series.get_sorted_time_points())
+        time_points = time_series.get_sorted_time_points()
+        time_array, value_array = self._as_arrays(time_points=time_points)
+        output_dict: dict = {
+            "sim_times": time_array,
+            "values": value_array,
+            "field_name": self.registered_field.name,
+            "statistic_name": self.field_statistic.name,
+            "latex_label": time_series.latex_label.content,
+        }
+        if self.registered_field.needs_pressure:
+            ## one per value, since each snapshot stores its own
+            output_dict["pressure_sources"] = [time_point.pressure_source for time_point in time_points]
         json_io.save_dict_to_json_file(
             file_path=self.data_dir /
             f"{self.registered_field.name}-{self.field_statistic.name}-time_series.json",
-            input_dict={
-                "sim_times": time_array,
-                "values": value_array,
-                "field_name": self.registered_field.name,
-                "statistic_name": self.field_statistic.name,
-                "latex_label": time_series.latex_label.content,
-            },
+            input_dict=output_dict,
             overwrite=True,
             verbose=False,
         )

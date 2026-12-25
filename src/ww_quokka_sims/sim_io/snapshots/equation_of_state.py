@@ -65,6 +65,16 @@ class EquationOfState:
     ) -> bool:
         return self.gamma == 1.0
 
+    @property
+    def description(
+        self,
+    ) -> str:
+        """The value that defines the gas, eg. `gamma=1.4`; saved with every result that depends on it."""
+        if self.is_isothermal:
+            return f"cs_isothermal={self.cs_isothermal}"
+        else:
+            return f"gamma={self.gamma}"
+
 
 ##
 ## === READ
