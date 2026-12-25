@@ -121,7 +121,7 @@ class TestComputePDFsOptions(unittest.TestCase):
             )
 
 
-class TestLeaveOutUndefined(unittest.TestCase):
+class TestExcludeUndefined(unittest.TestCase):
 
     _VALUES: numpy.ndarray = numpy.array([1.0, 10.0, 100.0, 0.0, numpy.nan])
     _STEP_INDEX: find_snapshots.StepIndex = find_snapshots.StepIndex.from_value(step_index_value=3)
@@ -129,7 +129,7 @@ class TestLeaveOutUndefined(unittest.TestCase):
     @staticmethod
     def _create_pipeline(
         *,
-        leave_out_undefined: bool,
+        exclude_undefined: bool,
         snapshot_dirs: list[pathlib.Path] | None = None,
         data_dir: pathlib.Path | None = None,
     ) -> pdfs.ComputePDFs:
@@ -143,58 +143,58 @@ class TestLeaveOutUndefined(unittest.TestCase):
             save_data=False,
             data_dir=data_dir or pathlib.Path("."),
             use_log10_bins=True,
-            leave_out_undefined=leave_out_undefined,
+            exclude_undefined=exclude_undefined,
         )
 
     def test_stops_by_default_and_names_the_field_and_step(
         self,
     ):
-        pipeline = self._create_pipeline(leave_out_undefined=False)
+        pipeline = self._create_pipeline(exclude_undefined=False)
         with self.assertRaisesRegex(ValueError, "`density` at step 3.*2 of 5 values"):
             pipeline._estimate_comp_pdf(
                 sarray_3d=self._VALUES,
                 step_index=self._STEP_INDEX,
             )
 
-    def test_leaves_out_and_counts_when_asked(
+    def test_excludes_and_counts_when_asked(
         self,
     ):
-        pipeline = self._create_pipeline(leave_out_undefined=True)
-        pdf, num_left_out = pipeline._estimate_comp_pdf(
+        pipeline = self._create_pipeline(exclude_undefined=True)
+        pdf, num_excluded = pipeline._estimate_comp_pdf(
             sarray_3d=self._VALUES,
             step_index=self._STEP_INDEX,
             weights=numpy.ones(5),
         )
-        self.assertEqual(num_left_out, 2)
+        self.assertEqual(num_excluded, 2)
         self.assertAlmostEqual(float(pdf.bin_centers.max()), 2.0, places=6)
 
     def test_the_two_choices_are_saved_under_different_names(
         self,
     ):
         data_paths = {
-            self._create_pipeline(leave_out_undefined=leave_out_undefined)._get_data_path(
+            self._create_pipeline(exclude_undefined=exclude_undefined)._get_data_path(
                 padded_step_index_string="00003",
             )
-            for leave_out_undefined in (False, True)
+            for exclude_undefined in (False, True)
         }
         self.assertEqual(len(data_paths), 2)
 
-    def test_recomputes_a_saved_pdf_that_does_not_record_what_was_left_out(
+    def test_recomputes_a_saved_pdf_that_does_not_record_what_was_excluded(
         self,
     ):
-        for num_values_left_out, should_recompute in ((None, True), ([0], False)):
-            with self.subTest(num_values_left_out=num_values_left_out):
+        for num_values_excluded, should_recompute in ((None, True), ([0], False)):
+            with self.subTest(num_values_excluded=num_values_excluded):
                 saved_pdf = pdfs.FieldPDF(
                     sim_time=0.25,
                     step_index=self._STEP_INDEX,
                     grouped_bin_centers=[numpy.array([0.0, 1.0])],
                     grouped_densities=[numpy.array([-1.0, -2.0])],
                     comp_latex_labels=[latex_labels.LatexLabel(content=r"\rho")],
-                    grouped_num_values_left_out=num_values_left_out,
+                    grouped_num_values_excluded=num_values_excluded,
                 )
                 with tempfile.TemporaryDirectory() as tmp_dir:
                     pipeline = self._create_pipeline(
-                        leave_out_undefined=False,
+                        exclude_undefined=False,
                         snapshot_dirs=[pathlib.Path(tmp_dir) / "plt00003"],
                         data_dir=pathlib.Path(tmp_dir),
                     )
@@ -208,7 +208,7 @@ class TestLeaveOutUndefined(unittest.TestCase):
                     ) as mock_compute_snapshot:
                         loaded_pdfs = pipeline.run()
                 self.assertEqual(mock_compute_snapshot.called, should_recompute)
-                self.assertEqual(loaded_pdfs[0].grouped_num_values_left_out, num_values_left_out)
+                self.assertEqual(loaded_pdfs[0].grouped_num_values_excluded, num_values_excluded)
 
 
 class TestPDFDataRoundTrip(unittest.TestCase):
@@ -242,6 +242,19 @@ class TestPDFDataRoundTrip(unittest.TestCase):
             )
             loaded = pdfs.FieldPDF.load_from_file(file_path=file_path)
         self.assertFalse(loaded.is_volume_weighted)
+        self.assertEqual([_label.content for _label in loaded.comp_latex_labels], [r"\rho"])
+
+    def test_loads_files_that_use_the_earlier_name_of_the_excluded_count(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            file_path = pathlib.Path(tmp_dir) / "pdf.json"
+            file_path.write_text(
+                '{"sim_time": 0.25, "step_index": 3, "use_log10_bins": false, "num_values_left_out": [0],'
+                ' "\\\\rho": {"bin_centers": [0.0, 1.0], "log10_density": [-1.0, -2.0]}}',
+            )
+            loaded = pdfs.FieldPDF.load_from_file(file_path=file_path)
+        self.assertIsNone(loaded.grouped_num_values_excluded)
         self.assertEqual([_label.content for _label in loaded.comp_latex_labels], [r"\rho"])
 
     def test_save_and_load_preserves_scalar_field_data(
