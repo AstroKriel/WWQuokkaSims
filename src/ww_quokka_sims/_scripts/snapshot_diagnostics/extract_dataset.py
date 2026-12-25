@@ -22,6 +22,7 @@ from jormi.ww_validation import validate_types
 
 ## local
 from ww_quokka_sims._scripts.snapshot_tools import cli
+from ww_quokka_sims.sim_io.field_diagnostics import name_output_files
 from ww_quokka_sims.sim_io.snapshots import (
     field_registry,
     find_snapshots,
@@ -101,7 +102,8 @@ class FieldExtractor:
     ) -> str:
         field_name = self.field_args.registered_field.name
         padded_step_index_string = step_index.get_padded_string(index_width=index_width)
-        return f"{field_name}-index={padded_step_index_string}-amr_level={self.field_args.amr_level}.npz"
+        settings_tag = name_output_files.make_settings_tag(amr_level=self.field_args.amr_level)
+        return f"{field_name}-index={padded_step_index_string}{settings_tag}.npz"
 
     def _load_field(
         self,

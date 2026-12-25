@@ -26,7 +26,7 @@ from jormi.ww_types import bounds_types
 from jormi.ww_validation import validate_arrays, validate_types
 
 ## local
-from ww_quokka_sims.sim_io.field_diagnostics import field_palettes
+from ww_quokka_sims.sim_io.field_diagnostics import field_palettes, name_output_files
 from ww_quokka_sims.sim_io.snapshots import (
     field_registry,
     find_snapshots,
@@ -142,7 +142,8 @@ class ComputeSpectra:
         *,
         padded_step_index_string: str,
     ) -> pathlib.Path:
-        return self.data_dir / f"{self.registered_field.name}-spectrum-index={padded_step_index_string}.json"
+        settings_tag = name_output_files.make_settings_tag(amr_level=self.amr_level)
+        return self.data_dir / f"{self.registered_field.name}-spectrum-index={padded_step_index_string}{settings_tag}.json"
 
     def _compute_spectrum(
         self,
@@ -364,11 +365,12 @@ class GenerateSpectra:
         )
         field_spectra = compute_spectra_pipeline.run()
         if field_spectra and self.save_figure:
+            settings_tag = name_output_files.make_settings_tag(amr_level=self.amr_level)
             for field_spectrum in field_spectra:
                 padded_step_index_string = field_spectrum.step_index.get_padded_string(
                     index_width=self.index_width,
                 )
-                figure_path = self.figures_dir / f"{self.registered_field.name}-spectrum-index={padded_step_index_string}.png"
+                figure_path = self.figures_dir / f"{self.registered_field.name}-spectrum-index={padded_step_index_string}{settings_tag}.png"
                 if self.overwrite or not figure_path.exists():
                     self._save_snapshot_figure(
                         field_spectrum=field_spectrum,

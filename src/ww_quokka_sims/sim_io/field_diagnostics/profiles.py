@@ -28,7 +28,7 @@ from jormi.ww_types import bounds_types
 from jormi.ww_validation import validate_arrays, validate_types
 
 ## local
-from ww_quokka_sims.sim_io.field_diagnostics import field_palettes
+from ww_quokka_sims.sim_io.field_diagnostics import field_palettes, name_output_files
 from ww_quokka_sims.sim_io.snapshots import (
     field_registry,
     find_snapshots,
@@ -387,7 +387,8 @@ class ComputeCompProfiles:
         axis_label: str,
         padded_step_index_string: str,
     ) -> pathlib.Path:
-        return self.data_dir / f"{self.registered_field.name}-axis={axis_label}-index={padded_step_index_string}-amr_level={self.amr_level}.json"
+        settings_tag = name_output_files.make_settings_tag(amr_level=self.amr_level)
+        return self.data_dir / f"{self.registered_field.name}-axis={axis_label}-index={padded_step_index_string}{settings_tag}.json"
 
     def _save_snapshot_data(
         self,
@@ -745,7 +746,8 @@ class GenerateCompProfiles:
         figures_dir: pathlib.Path,
         padded_step_index_string: str,
     ) -> pathlib.Path:
-        return figures_dir / f"{self.registered_field.name}-profile-index={padded_step_index_string}.png"
+        settings_tag = name_output_files.make_settings_tag(amr_level=self.amr_level)
+        return figures_dir / f"{self.registered_field.name}-profile-index={padded_step_index_string}{settings_tag}.png"
 
     @staticmethod
     def _style_panel_grid(
