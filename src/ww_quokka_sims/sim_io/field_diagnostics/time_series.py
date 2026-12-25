@@ -27,7 +27,7 @@ from jormi.ww_plots import (
 from jormi.ww_validation import validate_arrays, validate_types
 
 ## local
-from ww_quokka_sims.sim_io.field_diagnostics import name_output_files
+from ww_quokka_sims.sim_io.field_diagnostics import ensure_finite_fields, name_output_files
 from ww_quokka_sims.sim_io.snapshots import field_registry, load_snapshot
 
 ##
@@ -140,6 +140,11 @@ class FieldStatistic:
         *,
         field_3d: field_models.ScalarField_3D,
     ) -> float:
+        """Compute the statistic; raises if any value is NaN or infinite, since the statistic would be too."""
+        ensure_finite_fields.ensure_finite_field(
+            field_3d=field_3d,
+            result_name=self.name,
+        )
         return self._compute_fn(field_3d)
 
 
@@ -213,7 +218,10 @@ class GenerateTimeSeries:
                 use_chunked_reader=time_point_args.use_chunked_reader,
             )
         assert isinstance(field_3d, field_models.ScalarField_3D)
-        statistic = time_point_args.field_statistic.compute_statistic(field_3d=field_3d)
+        try:
+            statistic = time_point_args.field_statistic.compute_statistic(field_3d=field_3d)
+        except ValueError as error:
+            raise ValueError(f"no time series from `{time_point_args.snapshot_dir}`: {error}") from error
         sim_time = field_3d.sim_time
         validate_types.ensure_finite_float(
             param=sim_time,
@@ -246,8 +254,13 @@ class GenerateTimeSeries:
         for snapshot_dir in self.snapshot_dirs:
             snapshot_dir = pathlib.Path(snapshot_dir)
             cache_path = self._get_cache_path(snapshot_dir=snapshot_dir)
+            time_point = None
             if not (self.overwrite) and cache_path.exists():
                 time_point = TimePoint.load_from_file(file_path=cache_path)
+                if not numpy.isfinite(time_point.value):
+                    ## saved before undefined values stopped the run; computing it again explains the problem
+                    time_point = None
+            if time_point is not None:
                 time_points.append(time_point)
             else:
                 time_point_args = TimePointArgs(

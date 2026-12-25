@@ -124,6 +124,22 @@ class TestComputeTimePointLabel(unittest.TestCase):
         self.assertEqual(time_point.latex_label.label, r"$\mathrm{total}\big(\rho\big)$")
 
 
+class TestComputeStatistic(unittest.TestCase):
+
+    def test_rejects_fields_with_undefined_values(
+        self,
+    ):
+        field_statistic = time_series.FieldStatistic(
+            name="rms",
+            _compute_fn=lambda field_3d: 1.0,
+        )
+        self.assertEqual(field_statistic.compute_statistic(field_3d=_make_scalar_field()), 1.0)
+        for bad_value in (numpy.nan, numpy.inf):
+            with self.subTest(bad_value=bad_value):
+                with self.assertRaisesRegex(ValueError, "the rms of `density`: 8 of 8 values"):
+                    field_statistic.compute_statistic(field_3d=_make_scalar_field(value=bad_value))
+
+
 class TestTimePointRoundTrip(unittest.TestCase):
 
     def test_save_and_load_preserves_all_fields(

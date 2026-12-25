@@ -8,6 +8,7 @@
 import pathlib
 import tempfile
 import unittest
+import unittest.mock
 
 ## third-party
 import numpy
@@ -26,9 +27,8 @@ from ww_quokka_sims.sim_io.snapshots import field_registry, find_snapshots
 
 class TestEstimatePDF(unittest.TestCase):
 
-    ## a mix of positive, zero, and negative values: only the positive ones survive
-    ## log10-binning, so this distinguishes "binned in linear space" from "binned in
-    ## log10 space, non-positive entries masked out" rather than just checking shapes
+    ## a mix of positive, zero, and negative values: all have a place on a linear axis, but only
+    ## the positive ones have a place on a log10 axis
     _FIELD_DATA: numpy.ndarray = numpy.array([1.0, 2.0, 4.0, 8.0, -1.0, 0.0])
 
     def test_linear_bins_span_the_full_raw_range(
@@ -44,20 +44,50 @@ class TestEstimatePDF(unittest.TestCase):
         self.assertAlmostEqual(float(pdf.bin_centers.min()), -1.0, places=6)
         self.assertAlmostEqual(float(pdf.bin_centers.max()), 8.0, places=6)
 
-    def test_log10_bins_span_only_the_positive_values_in_log_space(
+    def test_log10_bins_span_the_range_in_log_space(
         self,
     ):
         pdf = pdfs.ComputePDFs._estimate_pdf(
-            sarray_3d=self._FIELD_DATA,
+            sarray_3d=numpy.array([1.0, 2.0, 4.0, 8.0]),
             num_bins=4,
             use_log10_bins=True,
         )
         self.assertEqual(len(pdf.bin_centers), 4)
-        self.assertEqual(len(pdf.densities), 4)
-        ## non-positive entries (-1.0, 0.0) must be masked out before binning, so the
-        ## range reflects only {1, 2, 4, 8} in log10-space, not the raw data's range
         self.assertAlmostEqual(float(pdf.bin_centers.min()), numpy.log10(1.0), places=6)
         self.assertAlmostEqual(float(pdf.bin_centers.max()), numpy.log10(8.0), places=6)
+
+    def test_log10_bins_reject_values_that_are_not_positive(
+        self,
+    ):
+        with self.assertRaisesRegex(ValueError, "2 of 6 values"):
+            pdfs.ComputePDFs._estimate_pdf(
+                sarray_3d=self._FIELD_DATA,
+                num_bins=4,
+                use_log10_bins=True,
+            )
+
+    def test_linear_bins_reject_nan_and_infinite_values(
+        self,
+    ):
+        for bad_value in (numpy.nan, numpy.inf, -numpy.inf):
+            with self.subTest(bad_value=bad_value):
+                with self.assertRaisesRegex(ValueError, "1 of 3 values"):
+                    pdfs.ComputePDFs._estimate_pdf(
+                        sarray_3d=numpy.array([1.0, bad_value, 2.0]),
+                        num_bins=2,
+                        use_log10_bins=False,
+                    )
+
+    def test_rejects_undefined_weights(
+        self,
+    ):
+        with self.assertRaises(ValueError):
+            pdfs.ComputePDFs._estimate_pdf(
+                sarray_3d=numpy.array([1.0, 2.0]),
+                num_bins=2,
+                use_log10_bins=False,
+                weights=numpy.array([1.0, numpy.nan]),
+            )
 
     def test_weights_scale_each_bin_by_its_total_weight(
         self,
@@ -89,6 +119,96 @@ class TestComputePDFsOptions(unittest.TestCase):
                 use_amr_leaves=False,
                 weight_by_cell_volume=True,
             )
+
+
+class TestLeaveOutUndefined(unittest.TestCase):
+
+    _VALUES: numpy.ndarray = numpy.array([1.0, 10.0, 100.0, 0.0, numpy.nan])
+    _STEP_INDEX: find_snapshots.StepIndex = find_snapshots.StepIndex.from_value(step_index_value=3)
+
+    @staticmethod
+    def _create_pipeline(
+        *,
+        leave_out_undefined: bool,
+        snapshot_dirs: list[pathlib.Path] | None = None,
+        data_dir: pathlib.Path | None = None,
+    ) -> pdfs.ComputePDFs:
+        return pdfs.ComputePDFs(
+            snapshot_dirs=snapshot_dirs or [],
+            snapshot_tag="plt",
+            registered_field=field_registry.REGISTERED_FIELD_LOOKUP["density"],
+            index_width=5,
+            comps_to_plot=(),
+            num_bins=3,
+            save_data=False,
+            data_dir=data_dir or pathlib.Path("."),
+            use_log10_bins=True,
+            leave_out_undefined=leave_out_undefined,
+        )
+
+    def test_stops_by_default_and_names_the_field_and_step(
+        self,
+    ):
+        pipeline = self._create_pipeline(leave_out_undefined=False)
+        with self.assertRaisesRegex(ValueError, "`density` at step 3.*2 of 5 values"):
+            pipeline._estimate_comp_pdf(
+                sarray_3d=self._VALUES,
+                step_index=self._STEP_INDEX,
+            )
+
+    def test_leaves_out_and_counts_when_asked(
+        self,
+    ):
+        pipeline = self._create_pipeline(leave_out_undefined=True)
+        pdf, num_left_out = pipeline._estimate_comp_pdf(
+            sarray_3d=self._VALUES,
+            step_index=self._STEP_INDEX,
+            weights=numpy.ones(5),
+        )
+        self.assertEqual(num_left_out, 2)
+        self.assertAlmostEqual(float(pdf.bin_centers.max()), 2.0, places=6)
+
+    def test_the_two_choices_are_saved_under_different_names(
+        self,
+    ):
+        data_paths = {
+            self._create_pipeline(leave_out_undefined=leave_out_undefined)._get_data_path(
+                padded_step_index_string="00003",
+            )
+            for leave_out_undefined in (False, True)
+        }
+        self.assertEqual(len(data_paths), 2)
+
+    def test_recomputes_a_saved_pdf_that_does_not_record_what_was_left_out(
+        self,
+    ):
+        for num_values_left_out, should_recompute in ((None, True), ([0], False)):
+            with self.subTest(num_values_left_out=num_values_left_out):
+                saved_pdf = pdfs.FieldPDF(
+                    sim_time=0.25,
+                    step_index=self._STEP_INDEX,
+                    grouped_bin_centers=[numpy.array([0.0, 1.0])],
+                    grouped_densities=[numpy.array([-1.0, -2.0])],
+                    comp_latex_labels=[latex_labels.LatexLabel(content=r"\rho")],
+                    grouped_num_values_left_out=num_values_left_out,
+                )
+                with tempfile.TemporaryDirectory() as tmp_dir:
+                    pipeline = self._create_pipeline(
+                        leave_out_undefined=False,
+                        snapshot_dirs=[pathlib.Path(tmp_dir) / "plt00003"],
+                        data_dir=pathlib.Path(tmp_dir),
+                    )
+                    saved_pdf.save_to_file(
+                        file_path=pipeline._get_data_path(padded_step_index_string="00003"),
+                    )
+                    with unittest.mock.patch.object(
+                            pipeline,
+                            "_compute_snapshot",
+                            return_value=saved_pdf,
+                    ) as mock_compute_snapshot:
+                        loaded_pdfs = pipeline.run()
+                self.assertEqual(mock_compute_snapshot.called, should_recompute)
+                self.assertEqual(loaded_pdfs[0].grouped_num_values_left_out, num_values_left_out)
 
 
 class TestPDFDataRoundTrip(unittest.TestCase):

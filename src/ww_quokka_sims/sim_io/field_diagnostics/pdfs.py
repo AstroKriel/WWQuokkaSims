@@ -13,7 +13,8 @@ import typing
 import numpy
 
 ## personal
-from jormi.ww_arrays import estimate_distributions, guard_nonfinite_values
+from huginn import manage_log
+from jormi.ww_arrays import estimate_distributions
 from jormi.ww_fields import cartesian_axes
 from jormi.ww_fields.uniform_grid.fields_3d import field_models
 from jormi.ww_io import json_io, manage_io
@@ -42,7 +43,7 @@ from ww_quokka_sims.sim_io.snapshots import (
 ## every other key in the saved JSON is a per-component latex-label string; optional keys may be
 ## missing from files written before they existed
 _REQUIRED_METADATA_KEYS: set[str] = {"sim_time", "step_index", "use_log10_bins"}
-_METADATA_KEYS: set[str] = _REQUIRED_METADATA_KEYS | {"is_volume_weighted"}
+_METADATA_KEYS: set[str] = _REQUIRED_METADATA_KEYS | {"is_volume_weighted", "num_values_left_out"}
 
 
 @dataclasses.dataclass(frozen=True)
@@ -54,6 +55,7 @@ class FieldPDF:
     comp_latex_labels: list[latex_labels.LatexLabel]
     use_log10_bins: bool = False
     is_volume_weighted: bool = False
+    grouped_num_values_left_out: list[int] | None = None  # `None` if the file predates the count
 
     def __post_init__(
         self,
@@ -132,6 +134,8 @@ class FieldPDF:
             "use_log10_bins": self.use_log10_bins,
             "is_volume_weighted": self.is_volume_weighted,
         }
+        if self.grouped_num_values_left_out is not None:
+            output_dict["num_values_left_out"] = self.grouped_num_values_left_out
         for comp_index, comp_latex_label in enumerate(self.comp_latex_labels):
             bin_centers, densities = self.get_pdf(comp_index=comp_index)
             output_dict[comp_latex_label.content] = {
@@ -190,6 +194,7 @@ class FieldPDF:
             comp_latex_labels=comp_latex_labels,
             use_log10_bins=use_log10_bins,
             is_volume_weighted=is_volume_weighted,
+            grouped_num_values_left_out=input_dict.get("num_values_left_out"),
         )
 
 
@@ -204,8 +209,9 @@ def _make_data_tag(
     use_amr_leaves: bool,
     weight_by_cell_volume: bool,
     use_log10_bins: bool,
+    leave_out_undefined: bool,
 ) -> str:
-    """Filename stem, tagged with `amr_leaves_`, `volume_weighted_` and/or `log10_` to keep each
+    """Filename stem, tagged with `defined_values_`, `amr_leaves_`, `volume_weighted_` and/or `log10_` to keep each
     mode's cached output from colliding with (and being silently reused as) another mode's.
 
     The filename is a hint for humans browsing the directory, not the source of truth (it can
@@ -219,6 +225,8 @@ def _make_data_tag(
         data_tag = f"volume_weighted_{data_tag}"
     if use_log10_bins:
         data_tag = f"log10_{data_tag}"
+    if leave_out_undefined:
+        data_tag = f"defined_values_{data_tag}"
     return data_tag
 
 
@@ -246,6 +254,18 @@ def _make_settings_tag(
 ##
 
 
+def _find_defined_values(
+    *,
+    values: numpy.ndarray,
+    use_log10_bins: bool,
+) -> numpy.ndarray:
+    """Return a mask of the values that have a place on the PDF's axis: finite and, for log10 bins, positive."""
+    if use_log10_bins:
+        return numpy.isfinite(values) & (values > 0.0)
+    else:
+        return numpy.isfinite(values)
+
+
 @typing.final
 class ComputePDFs:
 
@@ -265,6 +285,7 @@ class ComputePDFs:
         amr_level: int = 0,
         use_amr_leaves: bool = False,
         weight_by_cell_volume: bool = False,
+        leave_out_undefined: bool = False,
     ):
         if weight_by_cell_volume and not use_amr_leaves:
             raise ValueError("`weight_by_cell_volume` only applies to pooled AMR-leaf PDFs; set `use_amr_leaves` too.")
@@ -281,6 +302,7 @@ class ComputePDFs:
         self.amr_level = amr_level
         self.use_amr_leaves = use_amr_leaves
         self.weight_by_cell_volume = weight_by_cell_volume
+        self.leave_out_undefined = leave_out_undefined
 
     def _get_data_path(
         self,
@@ -292,6 +314,7 @@ class ComputePDFs:
             use_amr_leaves=self.use_amr_leaves,
             weight_by_cell_volume=self.weight_by_cell_volume,
             use_log10_bins=self.use_log10_bins,
+            leave_out_undefined=self.leave_out_undefined,
         )
         settings_tag = _make_settings_tag(
             use_amr_leaves=self.use_amr_leaves,
@@ -315,26 +338,79 @@ class ComputePDFs:
         get almost all of their linearly-spaced bins wasted on the rare, large-valued tail,
         leaving the bulk of the distribution unresolved in a single bin.
 
-        Values that are non-finite after the optional log10 (eg. log10 of a non-positive cell),
-        or whose weight is non-finite, are dropped before binning.
+        Raises if any value is undefined: NaN or infinite or, with `use_log10_bins`, not positive. Leaving
+        such values out is the caller's choice; see `_estimate_comp_pdf`.
         """
         flattened_values = sarray_3d.ravel()
+        value_is_defined = _find_defined_values(
+            values=flattened_values,
+            use_log10_bins=use_log10_bins,
+        )
+        num_undefined = int(numpy.count_nonzero(~value_is_defined))
+        if num_undefined > 0:
+            if use_log10_bins:
+                reason = "NaN, infinite, zero or negative, so they have no place on a log10 axis"
+            else:
+                reason = "NaN or infinite, so they have no place on the axis"
+            raise ValueError(
+                f"cannot estimate a PDF: {num_undefined} of {flattened_values.size} values are {reason}. Find out why"
+                " they are there, or choose to leave them out with `leave_out_undefined`"
+                " (`--leave-out-undefined` on the command line).",
+            )
         if use_log10_bins:
-            binned_values = guard_nonfinite_values.compute_safe_log10(flattened_values)
+            binned_values = numpy.log10(flattened_values)
         else:
             binned_values = flattened_values
-        if weights is None:
-            value_is_finite = numpy.isfinite(binned_values)
-            finite_weights = None
-        else:
+        flattened_weights = None
+        if weights is not None:
             flattened_weights = weights.ravel()
-            value_is_finite = numpy.isfinite(binned_values) & numpy.isfinite(flattened_weights)
-            finite_weights = flattened_weights[value_is_finite]
+            validate_arrays.ensure_finite_array(
+                array=flattened_weights,
+                param_name="weights",
+            )
         return estimate_distributions.estimate_pdf(
-            values=binned_values[value_is_finite],
-            weights=finite_weights,
+            values=binned_values,
+            weights=flattened_weights,
             num_bins=num_bins,
         )
+
+    def _estimate_comp_pdf(
+        self,
+        *,
+        sarray_3d: numpy.ndarray,
+        step_index: find_snapshots.StepIndex,
+        weights: numpy.ndarray | None = None,
+    ) -> tuple[estimate_distributions.EstimatedPDF, int]:
+        """Estimate the PDF of one component; also return how many values `leave_out_undefined` left out."""
+        values = sarray_3d.ravel()
+        num_left_out = 0
+        if self.leave_out_undefined:
+            value_is_defined = _find_defined_values(
+                values=values,
+                use_log10_bins=self.use_log10_bins,
+            )
+            num_left_out = int(numpy.count_nonzero(~value_is_defined))
+            if num_left_out > 0:
+                manage_log.log_outcome(
+                    f"left out {num_left_out} of {values.size} values of `{self.registered_field.name}`,"
+                    " which have no place on the axis of its PDF.",
+                    status=manage_log.OutcomeStatus.WARNING,
+                )
+            values = values[value_is_defined]
+            if weights is not None:
+                weights = weights.ravel()[value_is_defined]
+        try:
+            pdf = self._estimate_pdf(
+                sarray_3d=values,
+                num_bins=self.num_bins,
+                use_log10_bins=self.use_log10_bins,
+                weights=weights,
+            )
+        except ValueError as error:
+            raise ValueError(
+                f"no PDF of `{self.registered_field.name}` at step {step_index.value}: {error}",
+            ) from error
+        return pdf, num_left_out
 
     def _get_leaf_weights(
         self,
@@ -367,20 +443,22 @@ class ComputePDFs:
         ]
         grouped_bin_centers: list[numpy.ndarray] = []
         grouped_densities: list[numpy.ndarray] = []
+        grouped_num_values_left_out: list[int] = []
         for comp_name in comp_names:
             sarray_3d = vfield_3d.fdata.farray[cartesian_axes.get_axis_index(comp_name)]
-            pdf = self._estimate_pdf(
+            pdf, num_left_out = self._estimate_comp_pdf(
                 sarray_3d=sarray_3d,
-                num_bins=self.num_bins,
-                use_log10_bins=self.use_log10_bins,
+                step_index=step_index,
             )
             grouped_bin_centers.append(pdf.bin_centers)
             grouped_densities.append(pdf.log10_densities)
+            grouped_num_values_left_out.append(num_left_out)
         return FieldPDF(
             sim_time=sim_time,
             step_index=step_index,
             grouped_bin_centers=grouped_bin_centers,
             grouped_densities=grouped_densities,
+            grouped_num_values_left_out=grouped_num_values_left_out,
             comp_latex_labels=comp_latex_labels,
             use_log10_bins=self.use_log10_bins,
         )
@@ -394,16 +472,16 @@ class ComputePDFs:
         field_models.ensure_3d_sfield(sfield_3d)
         sim_time = sfield_3d.sim_time
         assert sim_time is not None
-        pdf = self._estimate_pdf(
+        pdf, num_left_out = self._estimate_comp_pdf(
             sarray_3d=sfield_3d.fdata.farray,
-            num_bins=self.num_bins,
-            use_log10_bins=self.use_log10_bins,
+            step_index=step_index,
         )
         return FieldPDF(
             sim_time=sim_time,
             step_index=step_index,
             grouped_bin_centers=[pdf.bin_centers],
             grouped_densities=[pdf.log10_densities],
+            grouped_num_values_left_out=[num_left_out],
             comp_latex_labels=[field_models.get_sfield_latex_label(sfield_3d=sfield_3d)],
             use_log10_bins=self.use_log10_bins,
         )
@@ -416,10 +494,9 @@ class ComputePDFs:
         step_index: find_snapshots.StepIndex,
     ) -> FieldPDF:
         leaf_weights = self._get_leaf_weights(amr_leaves=amr_leaves)
-        pdf = self._estimate_pdf(
+        pdf, num_left_out = self._estimate_comp_pdf(
             sarray_3d=amr_leaves.values,
-            num_bins=self.num_bins,
-            use_log10_bins=self.use_log10_bins,
+            step_index=step_index,
             weights=leaf_weights,
         )
         return FieldPDF(
@@ -427,6 +504,7 @@ class ComputePDFs:
             step_index=step_index,
             grouped_bin_centers=[pdf.bin_centers],
             grouped_densities=[pdf.log10_densities],
+            grouped_num_values_left_out=[num_left_out],
             comp_latex_labels=[self.registered_field.latex_label],
             use_log10_bins=self.use_log10_bins,
             is_volume_weighted=self.weight_by_cell_volume,
@@ -446,18 +524,19 @@ class ComputePDFs:
         comp_names = sorted(self.comps_to_plot)
         grouped_bin_centers: list[numpy.ndarray] = []
         grouped_densities: list[numpy.ndarray] = []
+        grouped_num_values_left_out: list[int] = []
         comp_latex_labels: list[latex_labels.LatexLabel] = []
         for comp_name in comp_names:
             comp_axis = cartesian_axes.as_axis(comp_name)
             leaf_weights = self._get_leaf_weights(amr_leaves=amr_leaves_by_axis[comp_axis])
-            pdf = self._estimate_pdf(
+            pdf, num_left_out = self._estimate_comp_pdf(
                 sarray_3d=amr_leaves_by_axis[comp_axis].values,
-                num_bins=self.num_bins,
-                use_log10_bins=self.use_log10_bins,
+                step_index=step_index,
                 weights=leaf_weights,
             )
             grouped_bin_centers.append(pdf.bin_centers)
             grouped_densities.append(pdf.log10_densities)
+            grouped_num_values_left_out.append(num_left_out)
             comp_latex_labels.append(
                 latex_labels.LatexLabel(
                     content=rf"\left[{self.registered_field.latex_label.content}\right]_{comp_axis.axis_index}",
@@ -468,6 +547,7 @@ class ComputePDFs:
             step_index=step_index,
             grouped_bin_centers=grouped_bin_centers,
             grouped_densities=grouped_densities,
+            grouped_num_values_left_out=grouped_num_values_left_out,
             comp_latex_labels=comp_latex_labels,
             use_log10_bins=self.use_log10_bins,
             is_volume_weighted=self.weight_by_cell_volume,
@@ -527,9 +607,18 @@ class ComputePDFs:
             )
             padded_step_index_string = step_index.get_padded_string(index_width=self.index_width)
             data_path = self._get_data_path(padded_step_index_string=padded_step_index_string)
+            field_pdf = None
             if (not self.overwrite) and data_path.exists():
                 field_pdf = FieldPDF.load_from_file(file_path=data_path)
-            else:
+                if field_pdf.grouped_num_values_left_out is None:
+                    ## saved before undefined values stopped the run, so it may silently be missing some
+                    manage_log.log_outcome(
+                        f"computing `{data_path.name}` again: the saved copy does not say whether undefined values"
+                        " were left out.",
+                        status=manage_log.OutcomeStatus.WARNING,
+                    )
+                    field_pdf = None
+            if field_pdf is None:
                 field_pdf = self._compute_snapshot(
                     snapshot_dir=snapshot_dir,
                     step_index=step_index,
@@ -571,6 +660,7 @@ class GeneratePDFs:
         amr_level: int = 0,
         use_amr_leaves: bool = False,
         weight_by_cell_volume: bool = False,
+        leave_out_undefined: bool = False,
     ):
         self.snapshot_dirs = snapshot_dirs
         self.snapshot_tag = snapshot_tag
@@ -587,6 +677,7 @@ class GeneratePDFs:
         self.amr_level = amr_level
         self.use_amr_leaves = use_amr_leaves
         self.weight_by_cell_volume = weight_by_cell_volume
+        self.leave_out_undefined = leave_out_undefined
 
     @staticmethod
     def _style_panel_grid(
@@ -718,6 +809,7 @@ class GeneratePDFs:
             registered_field=self.registered_field,
             use_amr_leaves=self.use_amr_leaves,
             weight_by_cell_volume=self.weight_by_cell_volume,
+            leave_out_undefined=self.leave_out_undefined,
             use_log10_bins=self.use_log10_bins,
         )
         figure_path = figures_dir / f"{data_tag}-pdfs-summary.png"
@@ -744,6 +836,7 @@ class GeneratePDFs:
             amr_level=self.amr_level,
             use_amr_leaves=self.use_amr_leaves,
             weight_by_cell_volume=self.weight_by_cell_volume,
+            leave_out_undefined=self.leave_out_undefined,
         )
         field_pdfs = compute_pdfs_pipeline.run()
         if field_pdfs and self.save_figure:
@@ -751,6 +844,7 @@ class GeneratePDFs:
                 registered_field=self.registered_field,
                 use_amr_leaves=self.use_amr_leaves,
                 weight_by_cell_volume=self.weight_by_cell_volume,
+                leave_out_undefined=self.leave_out_undefined,
                 use_log10_bins=self.use_log10_bins,
             )
             settings_tag = _make_settings_tag(
