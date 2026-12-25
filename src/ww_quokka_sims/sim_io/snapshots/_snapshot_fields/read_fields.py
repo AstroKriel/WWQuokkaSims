@@ -10,7 +10,7 @@ import dataclasses
 import typing
 
 ## personal
-from jormi.ww_fields.fields_3d import field_models
+from jormi.ww_fields.uniform_grid.fields_3d import field_models
 from jormi.ww_validation import validate_types
 
 ## local
@@ -73,6 +73,10 @@ YT_SFIELD_KEYS: dict[str, dict[str, typing.Any]] = {
     "total_energy": {
         "key": ("boxlib", "gasEnergy"),
         "description": "Total energy density: e_tot = e_int + e_kin + e_mag",
+    },
+    "gas_pressure": {
+        "key": ("boxlib", "gas_pressure"),
+        "description": "Thermal pressure, computed by the code with the equation of state it ran with",
     },
     "magnetic_divergence": {
         "key": ("boxlib", "magnetic_divergence"),

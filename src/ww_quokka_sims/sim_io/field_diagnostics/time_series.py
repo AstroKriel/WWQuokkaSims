@@ -15,8 +15,8 @@ from collections import abc as collections_abc
 import numpy
 
 ## personal
-from jormi.ww_arrays import compute_array_stats
-from jormi.ww_fields.fields_3d import field_models
+from jormi.ww_arrays import guard_nonfinite_values
+from jormi.ww_fields.uniform_grid.fields_3d import field_models
 from jormi.ww_fns import parallel_dispatch
 from jormi.ww_io import json_io, manage_io
 from jormi.ww_plots import (
@@ -27,6 +27,7 @@ from jormi.ww_plots import (
 from jormi.ww_validation import validate_arrays, validate_types
 
 ## local
+from ww_quokka_sims.sim_io.field_diagnostics import ensure_finite_fields, name_output_files
 from ww_quokka_sims.sim_io.snapshots import field_registry, load_snapshot
 
 ##
@@ -66,7 +67,7 @@ class TimePoint:
         *,
         file_path: pathlib.Path,
     ) -> "TimePoint":
-        data = json_io.read_json_file_into_dict(
+        data = json_io.load_json_file_as_dict(
             file_path=file_path,
             verbose=False,
         )
@@ -139,6 +140,11 @@ class FieldStatistic:
         *,
         field_3d: field_models.ScalarField_3D,
     ) -> float:
+        """Compute the statistic; raises if any value is NaN or infinite, since the statistic would be too."""
+        ensure_finite_fields.ensure_finite_field(
+            field_3d=field_3d,
+            result_name=self.name,
+        )
         return self._compute_fn(field_3d)
 
 
@@ -195,7 +201,11 @@ class GenerateTimeSeries:
         snapshot_dir: pathlib.Path,
     ) -> pathlib.Path:
         """Per-snapshot resume-cache path, hidden under `.cache/` so it is never mistaken for real output."""
-        return self.data_dir / ".cache" / "time_series" / self.field_statistic.name / f"{self.registered_field.name}-{snapshot_dir.name}.json"
+        settings_tag = name_output_files.make_settings_tag(
+            amr_level=self.amr_level,
+            eos_tag=self.registered_field.eos_tag,
+        )
+        return self.data_dir / ".cache" / "time_series" / self.field_statistic.name / f"{self.registered_field.name}-{snapshot_dir.name}{settings_tag}.json"
 
     @staticmethod
     def _compute_time_point(
@@ -211,7 +221,10 @@ class GenerateTimeSeries:
                 use_chunked_reader=time_point_args.use_chunked_reader,
             )
         assert isinstance(field_3d, field_models.ScalarField_3D)
-        statistic = time_point_args.field_statistic.compute_statistic(field_3d=field_3d)
+        try:
+            statistic = time_point_args.field_statistic.compute_statistic(field_3d=field_3d)
+        except ValueError as error:
+            raise ValueError(f"no time series from `{time_point_args.snapshot_dir}`: {error}") from error
         sim_time = field_3d.sim_time
         validate_types.ensure_finite_float(
             param=sim_time,
@@ -244,8 +257,13 @@ class GenerateTimeSeries:
         for snapshot_dir in self.snapshot_dirs:
             snapshot_dir = pathlib.Path(snapshot_dir)
             cache_path = self._get_cache_path(snapshot_dir=snapshot_dir)
+            time_point = None
             if not (self.overwrite) and cache_path.exists():
                 time_point = TimePoint.load_from_file(file_path=cache_path)
+                if not numpy.isfinite(time_point.value):
+                    ## saved before undefined values stopped the run; computing it again explains the problem
+                    time_point = None
+            if time_point is not None:
                 time_points.append(time_point)
             else:
                 time_point_args = TimePointArgs(
@@ -284,11 +302,15 @@ class GenerateTimeSeries:
                 numpy.asarray([], dtype=float),
             )
         else:
-            time_array = validate_arrays.as_1d([time_point.sim_time for time_point in time_points])
-            values_array = validate_arrays.as_1d([time_point.value for time_point in time_points])
+            time_array = validate_arrays.as_1d_float64_array(
+                [time_point.sim_time for time_point in time_points]
+            )
+            value_array = validate_arrays.as_1d_float64_array(
+                [time_point.value for time_point in time_points]
+            )
             return (
                 time_array,
-                values_array,
+                value_array,
             )
 
     def _save(
@@ -300,13 +322,13 @@ class GenerateTimeSeries:
             directory=self.data_dir,
             verbose=False,
         )
-        time_array, values_array = self._as_arrays(time_points=time_series.get_sorted_time_points())
+        time_array, value_array = self._as_arrays(time_points=time_series.get_sorted_time_points())
         json_io.save_dict_to_json_file(
             file_path=self.data_dir /
             f"{self.registered_field.name}-{self.field_statistic.name}-time_series.json",
             input_dict={
                 "sim_times": time_array,
-                "values": values_array,
+                "values": value_array,
                 "field_name": self.registered_field.name,
                 "statistic_name": self.field_statistic.name,
                 "latex_label": time_series.latex_label.content,
@@ -321,7 +343,7 @@ class GenerateTimeSeries:
         time_series: TimeSeries,
     ) -> None:
         figure, panel = manage_figure.create_figure()
-        time_array, values_array = self._as_arrays(time_points=time_series.get_sorted_time_points())
+        time_array, value_array = self._as_arrays(time_points=time_series.get_sorted_time_points())
         if time_array.size == 0:
             annotate_panel.add_text(
                 panel=panel,
@@ -336,15 +358,15 @@ class GenerateTimeSeries:
             figure_name = f"{self.registered_field.name}-{self.field_statistic.name}-time_series.png"
             if self.apply_log10_plot:
                 if self.registered_field.expected_properties.is_strictly_positive:
-                    values_array = compute_array_stats.compute_safe_log10(values_array)
+                    value_array = guard_nonfinite_values.compute_safe_log10(value_array)
                 else:
-                    values_array = compute_array_stats.compute_safe_log10(numpy.abs(values_array))
+                    value_array = guard_nonfinite_values.compute_safe_log10(numpy.abs(value_array))
                 ylabel_content = rf"\log_{{10}}\big({ylabel_content}\big)"
                 figure_name = f"log10_{figure_name}"
             y_latex_label = latex_labels.LatexLabel(content=ylabel_content)
             panel.plot(
                 time_array,
-                values_array,
+                value_array,
                 color="black",
                 marker="o",
                 ls="-",
@@ -352,7 +374,7 @@ class GenerateTimeSeries:
             panel.set_xlabel("time")
             panel.set_ylabel(y_latex_label.label)
             figure_path = self.figures_dir / figure_name
-            manage_figure.save_figure(
+            manage_figure.save_and_close_figure(
                 figure=figure,
                 figure_path=figure_path,
                 verbose=True,

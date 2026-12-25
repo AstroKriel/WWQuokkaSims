@@ -16,7 +16,7 @@ from numpy.typing import NDArray
 
 ## personal
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_fields.fields_3d import domain_models, field_models
+from jormi.ww_fields.uniform_grid.fields_3d import domain_models, field_models
 from jormi.ww_io import json_io, manage_io
 from jormi.ww_plots import (
     add_color,
@@ -24,10 +24,11 @@ from jormi.ww_plots import (
     latex_labels,
     manage_figure,
 )
-from jormi.ww_validation import validate_types
+from jormi.ww_types import bounds_types
+from jormi.ww_validation import validate_arrays, validate_types
 
 ## local
-from ww_quokka_sims.sim_io.field_diagnostics import field_palettes
+from ww_quokka_sims.sim_io.field_diagnostics import field_palettes, name_output_files
 from ww_quokka_sims.sim_io.snapshots import (
     field_registry,
     find_snapshots,
@@ -66,25 +67,25 @@ def _ensure_profile_axis(
 
 def _ensure_profile_arrays(
     *,
-    position: object,
-    field_value: object,
+    position: NDArray[numpy.floating],
+    field_value: NDArray[numpy.floating],
 ) -> None:
-    validate_types.ensure_ndarray_ndim(
-        param=position,
-        ndim=1,
+    validate_arrays.ensure_dims(
+        array=position,
+        num_dims=1,
         param_name="<position>",
     )
-    validate_types.ensure_ndarray_ndim(
-        param=field_value,
-        ndim=1,
+    validate_arrays.ensure_dims(
+        array=field_value,
+        num_dims=1,
         param_name="<field_value>",
     )
-    if len(position) == 0:  # pyright: ignore[reportArgumentType]
+    if len(position) == 0:
         raise ValueError("`<position>` must be non-empty.")
-    if len(position) != len(field_value):  # pyright: ignore[reportArgumentType]
+    if len(position) != len(field_value):
         raise ValueError(
             f"`<position>` and `<field_value>` must have the same length, "
-            f"got {len(position)} and {len(field_value)}.",  # pyright: ignore[reportArgumentType]
+            f"got {len(position)} and {len(field_value)}.",
         )
 
 
@@ -153,7 +154,7 @@ class ScalarFieldProfile:
         *,
         file_path: pathlib.Path,
     ) -> "ScalarFieldProfile":
-        data = json_io.read_json_file_into_dict(
+        data = json_io.load_json_file_as_dict(
             file_path=file_path,
             verbose=False,
         )
@@ -196,9 +197,9 @@ class VectorComponent:
     def __post_init__(
         self,
     ) -> None:
-        validate_types.ensure_ndarray_ndim(
-            param=self.field_value,
-            ndim=1,
+        validate_arrays.ensure_dims(
+            array=self.field_value,
+            num_dims=1,
             param_name="<field_value>",
         )
 
@@ -275,7 +276,7 @@ class VectorFieldProfile:
         *,
         file_path: pathlib.Path,
     ) -> "VectorFieldProfile":
-        data = json_io.read_json_file_into_dict(
+        data = json_io.load_json_file_as_dict(
             file_path=file_path,
             verbose=False,
         )
@@ -324,7 +325,7 @@ class CompProfile:
     comp_latex_label: latex_labels.LatexLabel
     axis_labels: list[cartesian_axes.AxisLike_3D]
     domain_array_by_axis: list[numpy.ndarray]
-    values_array_by_axis: list[numpy.ndarray]
+    value_array_by_axis: list[numpy.ndarray]
 
     @property
     def num_axes(
@@ -344,7 +345,7 @@ class CompProfile:
         *,
         axis_index: int,
     ) -> numpy.ndarray:
-        return self.values_array_by_axis[axis_index]
+        return self.value_array_by_axis[axis_index]
 
 
 ##
@@ -386,7 +387,11 @@ class ComputeCompProfiles:
         axis_label: str,
         padded_step_index_string: str,
     ) -> pathlib.Path:
-        return self.data_dir / f"{self.registered_field.name}-axis={axis_label}-index={padded_step_index_string}-amr_level={self.amr_level}.json"
+        settings_tag = name_output_files.make_settings_tag(
+            amr_level=self.amr_level,
+            eos_tag=self.registered_field.eos_tag,
+        )
+        return self.data_dir / f"{self.registered_field.name}-axis={axis_label}-index={padded_step_index_string}{settings_tag}.json"
 
     def _save_snapshot_data(
         self,
@@ -441,7 +446,7 @@ class ComputeCompProfiles:
         data_paths: list[pathlib.Path],
     ) -> tuple[list[CompProfile], float]:
         """Load profiles already saved to `data_paths`; caller must confirm they all exist first."""
-        first_raw = json_io.read_json_file_into_dict(
+        first_raw = json_io.load_json_file_as_dict(
             file_path=data_paths[0],
             verbose=False,
         )
@@ -449,12 +454,12 @@ class ComputeCompProfiles:
         step_index = find_snapshots.StepIndex.from_value(step_index_value=0)
         if "field_comps" not in first_raw:
             domain_array_by_axis: list[numpy.ndarray] = []
-            values_array_by_axis: list[numpy.ndarray] = []
+            value_array_by_axis: list[numpy.ndarray] = []
             comp_latex_label: latex_labels.LatexLabel | None = None
             for data_path in data_paths:
                 scalar_field_profile = ScalarFieldProfile.load_from_file(file_path=data_path)
                 domain_array_by_axis.append(scalar_field_profile.position)
-                values_array_by_axis.append(scalar_field_profile.field_value)
+                value_array_by_axis.append(scalar_field_profile.field_value)
                 comp_latex_label = scalar_field_profile.field_latex_label
                 sim_time = scalar_field_profile.sim_time
                 step_index = scalar_field_profile.step_index
@@ -467,7 +472,7 @@ class ComputeCompProfiles:
                     comp_latex_label=comp_latex_label,
                     axis_labels=list(self.axes_to_slice),
                     domain_array_by_axis=domain_array_by_axis,
-                    values_array_by_axis=values_array_by_axis,
+                    value_array_by_axis=value_array_by_axis,
                 ),
             ]
             return comp_profiles, sim_time
@@ -501,7 +506,7 @@ class ComputeCompProfiles:
                     comp_latex_label=per_comp_latex_label[key],
                     axis_labels=list(self.axes_to_slice),
                     domain_array_by_axis=per_comp_domain[key],
-                    values_array_by_axis=per_comp_values[key],
+                    value_array_by_axis=per_comp_values[key],
                 ) for key in comp_keys
             ]
             return comp_profiles, sim_time
@@ -509,12 +514,15 @@ class ComputeCompProfiles:
     @staticmethod
     def _compute_cell_centers(
         *,
-        uniform_domain_3d: domain_models.UniformDomain_3D,
+        uniform_grid_domain_3d: domain_models.UniformGridDomain_3D,
         axis_to_slice: cartesian_axes.AxisLike_3D,
     ) -> numpy.ndarray:
-        (x_min, _), (y_min, _), (z_min, _) = uniform_domain_3d.domain_bounds
-        num_cells_x, num_cells_y, num_cells_z = uniform_domain_3d.resolution
-        cell_width_x, cell_width_y, cell_width_z = uniform_domain_3d.cell_widths
+        x_bounds, y_bounds, z_bounds = uniform_grid_domain_3d.domain_bounds
+        x_min = x_bounds.lower
+        y_min = y_bounds.lower
+        z_min = z_bounds.lower
+        num_cells_x, num_cells_y, num_cells_z = uniform_grid_domain_3d.resolution
+        cell_width_x, cell_width_y, cell_width_z = uniform_grid_domain_3d.cell_widths
         ax_idx = cartesian_axes.get_axis_index(axis_to_slice)
         if ax_idx == 0:
             return x_min + (numpy.arange(num_cells_x) + 0.5) * cell_width_x
@@ -549,7 +557,7 @@ class ComputeCompProfiles:
         self,
         *,
         sfield_3d: field_models.ScalarField_3D,
-        uniform_domain_3d: domain_models.UniformDomain_3D,
+        uniform_grid_domain_3d: domain_models.UniformGridDomain_3D,
         step_index: find_snapshots.StepIndex,
     ) -> list[CompProfile]:
         field_models.ensure_3d_sfield(sfield_3d)
@@ -557,10 +565,10 @@ class ComputeCompProfiles:
         assert sim_time is not None
         axis_labels = list(self.axes_to_slice)
         domain_array_by_axis: list[numpy.ndarray] = []
-        values_array_by_axis: list[numpy.ndarray] = []
+        value_array_by_axis: list[numpy.ndarray] = []
         for axis_to_slice in axis_labels:
             x_positions = self._compute_cell_centers(
-                uniform_domain_3d=uniform_domain_3d,
+                uniform_grid_domain_3d=uniform_grid_domain_3d,
                 axis_to_slice=axis_to_slice,
             )
             field_profile = self._extract_1d_midplane_profile(
@@ -568,16 +576,16 @@ class ComputeCompProfiles:
                 axis_to_slice=axis_to_slice,
             )
             domain_array_by_axis.append(x_positions)
-            values_array_by_axis.append(field_profile)
+            value_array_by_axis.append(field_profile)
         return [
             CompProfile(
                 sim_time=sim_time,
                 step_index=step_index,
                 comp_name=self.registered_field.name,
-                comp_latex_label=field_models.get_label(sfield_3d),
+                comp_latex_label=field_models.get_sfield_latex_label(sfield_3d=sfield_3d),
                 axis_labels=axis_labels,
                 domain_array_by_axis=domain_array_by_axis,
-                values_array_by_axis=values_array_by_axis,
+                value_array_by_axis=value_array_by_axis,
             ),
         ]
 
@@ -585,7 +593,7 @@ class ComputeCompProfiles:
         self,
         *,
         vfield_3d: field_models.VectorField_3D,
-        uniform_domain_3d: domain_models.UniformDomain_3D,
+        uniform_grid_domain_3d: domain_models.UniformGridDomain_3D,
         step_index: find_snapshots.StepIndex,
     ) -> list[CompProfile]:
         if len(self.comps_to_plot) == 0:
@@ -599,15 +607,15 @@ class ComputeCompProfiles:
         axis_labels = list(self.axes_to_slice)
         comp_profiles: list[CompProfile] = []
         for comp_name in comp_names:
-            comp_latex_label = field_models.get_vcomp_label(
+            comp_latex_label = field_models.get_vcomp_latex_label(
                 vfield_3d=vfield_3d,
                 comp_axis=comp_name,
             )
             domain_array_by_axis: list[numpy.ndarray] = []
-            values_array_by_axis: list[numpy.ndarray] = []
+            value_array_by_axis: list[numpy.ndarray] = []
             for axis_to_slice in axis_labels:
                 x_positions = self._compute_cell_centers(
-                    uniform_domain_3d=uniform_domain_3d,
+                    uniform_grid_domain_3d=uniform_grid_domain_3d,
                     axis_to_slice=axis_to_slice,
                 )
                 comp_index = cartesian_axes.get_axis_index(comp_name)
@@ -617,7 +625,7 @@ class ComputeCompProfiles:
                     axis_to_slice=axis_to_slice,
                 )
                 domain_array_by_axis.append(x_positions)
-                values_array_by_axis.append(comp_sarray_1d)
+                value_array_by_axis.append(comp_sarray_1d)
             comp_profile = CompProfile(
                 sim_time=sim_time,
                 step_index=step_index,
@@ -625,7 +633,7 @@ class ComputeCompProfiles:
                 comp_latex_label=comp_latex_label,
                 axis_labels=axis_labels,
                 domain_array_by_axis=domain_array_by_axis,
-                values_array_by_axis=values_array_by_axis,
+                value_array_by_axis=value_array_by_axis,
             )
             comp_profiles.append(comp_profile)
         return comp_profiles
@@ -640,7 +648,7 @@ class ComputeCompProfiles:
                 snapshot_dir=snapshot_dir,
                 verbose=False,
         ) as quokka_snapshot:
-            uniform_domain_3d = quokka_snapshot.load_3d_uniform_domain(amr_level=self.amr_level)
+            uniform_grid_domain_3d = quokka_snapshot.load_3d_uniform_grid_domain(amr_level=self.amr_level)
             field_3d = self.registered_field.load(
                 quokka_snapshot=quokka_snapshot,
                 amr_level=self.amr_level,
@@ -648,13 +656,13 @@ class ComputeCompProfiles:
         if isinstance(field_3d, field_models.ScalarField_3D):
             return self._compute_scalar_profiles(
                 sfield_3d=field_3d,
-                uniform_domain_3d=uniform_domain_3d,
+                uniform_grid_domain_3d=uniform_grid_domain_3d,
                 step_index=step_index,
             )
         elif isinstance(field_3d, field_models.VectorField_3D):
             return self._compute_vector_profiles(
                 vfield_3d=field_3d,
-                uniform_domain_3d=uniform_domain_3d,
+                uniform_grid_domain_3d=uniform_grid_domain_3d,
                 step_index=step_index,
             )
         else:
@@ -741,7 +749,11 @@ class GenerateCompProfiles:
         figures_dir: pathlib.Path,
         padded_step_index_string: str,
     ) -> pathlib.Path:
-        return figures_dir / f"{self.registered_field.name}-profile-index={padded_step_index_string}.png"
+        settings_tag = name_output_files.make_settings_tag(
+            amr_level=self.amr_level,
+            eos_tag=self.registered_field.eos_tag,
+        )
+        return figures_dir / f"{self.registered_field.name}-profile-index={padded_step_index_string}{settings_tag}.png"
 
     @staticmethod
     def _style_panel_grid(
@@ -790,9 +802,15 @@ class GenerateCompProfiles:
         palette = add_color.make_palette(
             config=add_color.SequentialPaletteConfig(
                 palette_name=field_palettes.SEQUENTIAL_PALETTE_NAME,
-                palette_range=(0.25, 1.0),
+                palette_bounds=bounds_types.IncreasingBounds(
+                    lower=0.25,
+                    upper=1.0,
+                ),
             ),
-            value_range=(0, last_series_index),
+            value_bounds=bounds_types.IncreasingBounds(
+                lower=0.0,
+                upper=float(last_series_index),
+            ),
         )
         for time_index, comp_profile in enumerate(comp_profiles):
             color = palette.get_color(time_index)
@@ -833,7 +851,7 @@ class GenerateCompProfiles:
             comp_latex_labels=comp_latex_labels,
             axis_labels=axis_labels,
         )
-        manage_figure.save_figure(
+        manage_figure.save_and_close_figure(
             figure=figure,
             figure_path=figure_path,
             verbose=False,
@@ -873,7 +891,7 @@ class GenerateCompProfiles:
             axis_labels=axis_labels,
         )
         figure_path = figures_dir / f"{self.registered_field.name}-profiles-summary.png"
-        manage_figure.save_figure(
+        manage_figure.save_and_close_figure(
             figure=figure,
             figure_path=figure_path,
             verbose=True,

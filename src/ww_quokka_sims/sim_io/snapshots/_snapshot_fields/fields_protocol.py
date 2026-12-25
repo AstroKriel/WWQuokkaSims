@@ -15,14 +15,15 @@ import numpy
 
 ## personal
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_fields.fields_3d import (
+from jormi.ww_fields.uniform_grid.fields_3d import (
     domain_models,
     field_models,
 )
 
 ## local
 from .._snapshot_readers.read_fields import AMRLeaves, FieldKey
-from .._snapshot_readers.uniform_resolution import expanded_boxes
+from .._snapshot_readers.uniform_resolution import expanded_boxes, subdomain_boxes
+from .. import equation_of_state
 from .read_fields import HelmholtzKineticEnergy, LRUCache
 
 ##
@@ -53,12 +54,17 @@ class FieldsProtocol(typing.Protocol):
     ) -> float:
         ...
 
-    def load_3d_uniform_domain(
+    def load_3d_uniform_grid_domain(
         self,
         *,
         force_periodicity: bool = True,
         amr_level: int = 0,
-    ) -> domain_models.UniformDomain_3D:
+    ) -> domain_models.UniformGridDomain_3D:
+        ...
+
+    def _resolve_eos_for_pressure(
+        self,
+    ) -> equation_of_state.EquationOfState | None:
         ...
 
     def _resolve_sfield_key(
@@ -123,6 +129,7 @@ class FieldsProtocol(typing.Protocol):
         *,
         field_keys: tuple[FieldKey, ...],
         derive_fn: collections_abc.Callable[[numpy.ndarray], numpy.ndarray],
+        ensure_inputs_fn: collections_abc.Callable[[numpy.ndarray], None] | None = None,
     ) -> AMRLeaves:
         ...
 
@@ -140,6 +147,7 @@ class FieldsProtocol(typing.Protocol):
         *,
         field_keys: tuple[FieldKey, ...],
         derive_fn: collections_abc.Callable[[numpy.ndarray], numpy.ndarray],
+        ensure_inputs_fn: collections_abc.Callable[[numpy.ndarray], None] | None = None,
         axis_to_slice: cartesian_axes.CartesianAxis_3D,
         slice_coordinate: float,
     ) -> tuple[numpy.ndarray, numpy.ndarray]:
@@ -173,6 +181,19 @@ class FieldsProtocol(typing.Protocol):
         amr_level: int = 0,
         use_chunked_reader: bool = False,
     ) -> field_models.ScalarField_3D:
+        ...
+
+    def load_3d_density_amr_leaves(
+        self,
+    ) -> AMRLeaves:
+        ...
+
+    def load_3d_density_native_slice(
+        self,
+        *,
+        axis_to_slice: cartesian_axes.CartesianAxis_3D,
+        slice_coordinate: float,
+    ) -> tuple[numpy.ndarray, numpy.ndarray]:
         ...
 
     def load_3d_momentum_vfield(
@@ -225,6 +246,14 @@ class FieldsProtocol(typing.Protocol):
         *,
         field_name: str,
     ) -> bool:
+        ...
+
+    def _iterate_subdomain_pieces(
+        self,
+        *,
+        field_keys: tuple[FieldKey, ...],
+        subdomain_3d: domain_models.Subdomain_3D,
+    ) -> collections_abc.Iterator[subdomain_boxes.SubdomainPiece]:
         ...
 
     def _iterate_expanded_boxes_of_vfield(
@@ -391,7 +420,6 @@ class FieldsProtocol(typing.Protocol):
     def compute_pressure_sfield(
         self,
         *,
-        gamma: float = 5.0 / 3.0,
         magnetic_energy_sfield_3d: field_models.ScalarField_3D | None = None,
         amr_level: int = 0,
         use_chunked_reader: bool = False,
@@ -401,7 +429,6 @@ class FieldsProtocol(typing.Protocol):
     def load_3d_pressure_amr_leaves(
         self,
         *,
-        gamma: float = 5.0 / 3.0,
         magnetic_energy_leaves: AMRLeaves | None = None,
     ) -> AMRLeaves:
         ...
@@ -409,7 +436,6 @@ class FieldsProtocol(typing.Protocol):
     def load_3d_pressure_native_slice(
         self,
         *,
-        gamma: float = 5.0 / 3.0,
         axis_to_slice: cartesian_axes.CartesianAxis_3D,
         slice_coordinate: float,
         magnetic_energy_native_slice: tuple[numpy.ndarray, numpy.ndarray] | None = None,

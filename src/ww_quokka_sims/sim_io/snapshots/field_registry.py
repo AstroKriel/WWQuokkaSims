@@ -14,9 +14,9 @@ from collections import abc as collections_abc
 import numpy
 
 ## personal
+from huginn import manage_log
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_fields.fields_3d import field_models
-from jormi.ww_io import manage_log
+from jormi.ww_fields.uniform_grid.fields_3d import field_models
 from jormi.ww_plots import latex_labels
 
 ## local
@@ -43,8 +43,38 @@ class RegisteredField:
     expected_properties: ExpectedProperties
     latex_label: latex_labels.LatexLabel
     field_loader_fn: collections_abc.Callable | None = None
-    amr_leaves_loader_fn: collections_abc.Callable | None = None
+    amr_leaf_loader_fn: collections_abc.Callable | None = None
     native_slice_loader_fn: collections_abc.Callable | None = None
+    needs_eos: bool = False
+
+    @property
+    def eos_tag(
+        self,
+    ) -> str:
+        """Part of an output file name that says where the equation of state came from; empty if none was used."""
+        if self.needs_eos:
+            return "-eos=snapshot"
+        else:
+            return ""
+
+    def _warn_about_bad_values(
+        self,
+        *grouped_values: numpy.ndarray,
+    ) -> None:
+        """Warn about NaNs, and about negatives in a field declared positive; the values are left as they are."""
+        num_nans = sum(int(numpy.count_nonzero(numpy.isnan(_values))) for _values in grouped_values)
+        problems: list[str] = []
+        if num_nans > 0:
+            problems.append(f"{num_nans} NaN value(s)")
+        if self.expected_properties.is_strictly_positive:
+            num_negatives = sum(int(numpy.count_nonzero(_values < 0)) for _values in grouped_values)
+            if num_negatives > 0:
+                problems.append(f"{num_negatives} negative value(s), though it cannot be negative")
+        if len(problems) > 0:
+            manage_log.log_outcome(
+                f"`{self.name}` holds {' and '.join(problems)}; check the simulation, and anything computed from it.",
+                status=manage_log.OutcomeStatus.WARNING,
+            )
 
     def load(
         self,
@@ -70,15 +100,7 @@ class RegisteredField:
         if use_chunked_reader:
             loader_kwargs["use_chunked_reader"] = use_chunked_reader
         field = self.field_loader_fn(quokka_snapshot, **loader_kwargs)
-        if self.expected_properties.is_strictly_positive:
-            sarray_3d = field_models.extract_3d_sarray(
-                sfield_3d=field,
-                param_name=f"<{self.name}_sfield_3d>",
-            )
-            if not numpy.all(sarray_3d >= 0):
-                manage_log.log_warning(
-                    text=f"`{self.name}` is declared strictly positive but loaded values include negatives.",
-                )
+        self._warn_about_bad_values(field.fdata.farray)
         return field
 
     def load_amr_leaves(
@@ -90,12 +112,18 @@ class RegisteredField:
         Load this field at every leaf cell across the full AMR hierarchy, each at its own
         native resolution (never resampled onto one uniform grid).
 
-        Only supported for fields registered with an `amr_leaves_loader_fn`; see
+        Only supported for fields registered with an `amr_leaf_loader_fn`; see
         `validate_fields_support_amr_leaves` to check a batch of field names upfront.
         """
-        if self.amr_leaves_loader_fn is None:
+        if self.amr_leaf_loader_fn is None:
             raise ValueError(f"`{self.name}` does not support AMR-leaf loading.")
-        return self.amr_leaves_loader_fn(quokka_snapshot)
+        amr_leaves = self.amr_leaf_loader_fn(quokka_snapshot)
+        if isinstance(amr_leaves, dict):
+            grouped_values = [_comp_leaves.values for _comp_leaves in amr_leaves.values()]
+        else:
+            grouped_values = [amr_leaves.values]
+        self._warn_about_bad_values(*grouped_values)
+        return amr_leaves
 
     def load_native_slice(
         self,
@@ -119,11 +147,17 @@ class RegisteredField:
         """
         if self.native_slice_loader_fn is None:
             raise ValueError(f"`{self.name}` does not support native-slice loading.")
-        return self.native_slice_loader_fn(
+        native_slice = self.native_slice_loader_fn(
             quokka_snapshot,
             axis_to_slice=axis_to_slice,
             slice_coordinate=slice_coordinate,
         )
+        if isinstance(native_slice, dict):
+            grouped_values = [_comp_values for _comp_values, _ in native_slice.values()]
+        else:
+            grouped_values = [native_slice[0]]
+        self._warn_about_bad_values(*grouped_values)
+        return native_slice
 
 
 REGISTERED_FIELD_LOOKUP = {
@@ -137,7 +171,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=None,
                 is_strictly_positive=True,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_density_amr_leaves,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_density_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_density_native_slice,
         ),
         RegisteredField(
@@ -148,7 +182,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=0.0,
                 is_strictly_positive=False,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_velocity_amr_leaves_by_axis,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_velocity_amr_leaves_by_axis,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_velocity_native_slice_by_axis,
         ),
         RegisteredField(
@@ -159,7 +193,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=None,
                 is_strictly_positive=True,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_velocity_magnitude_amr_leaves,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_velocity_magnitude_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_velocity_magnitude_native_slice,
         ),
         RegisteredField(
@@ -170,7 +204,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=0.0,
                 is_strictly_positive=False,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_magnetic_amr_leaves_by_axis,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_magnetic_amr_leaves_by_axis,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_magnetic_native_slice_by_axis,
         ),
         RegisteredField(
@@ -181,7 +215,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=None,
                 is_strictly_positive=True,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_total_energy_amr_leaves,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_total_energy_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_total_energy_native_slice,
         ),
         RegisteredField(
@@ -192,7 +226,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=None,
                 is_strictly_positive=True,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_internal_energy_amr_leaves,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_internal_energy_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_internal_energy_native_slice,
         ),
         RegisteredField(
@@ -203,7 +237,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=None,
                 is_strictly_positive=True,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_kinetic_energy_amr_leaves,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_kinetic_energy_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_kinetic_energy_native_slice,
         ),
         RegisteredField(
@@ -241,7 +275,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=None,
                 is_strictly_positive=True,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_magnetic_energy_amr_leaves,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_magnetic_energy_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_magnetic_energy_native_slice,
         ),
         RegisteredField(
@@ -252,7 +286,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=1.0,
                 is_strictly_positive=True,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_energy_ratio_amr_leaves,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_energy_ratio_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_energy_ratio_native_slice,
         ),
         RegisteredField(
@@ -263,8 +297,9 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=1.0,
                 is_strictly_positive=True,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_plasma_beta_amr_leaves,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_plasma_beta_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_plasma_beta_native_slice,
+            needs_eos=True,
         ),
         RegisteredField(
             name="pressure",
@@ -274,8 +309,9 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=None,
                 is_strictly_positive=True,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_pressure_amr_leaves,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_pressure_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_pressure_native_slice,
+            needs_eos=True,
         ),
         RegisteredField(
             name="velocity_divergence",
@@ -321,7 +357,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=0.0,
                 is_strictly_positive=False,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_magnetic_divergence_amr_leaves,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_magnetic_divergence_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_magnetic_divergence_native_slice,
         ),
         RegisteredField(
@@ -331,7 +367,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=None,
                 is_strictly_positive=True,
             ),
-            amr_leaves_loader_fn=(
+            amr_leaf_loader_fn=(
                 load_snapshot.QuokkaSnapshot.load_3d_magnetic_divergence_dimensionless_amr_leaves
             ),
             native_slice_loader_fn=(
@@ -346,7 +382,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=None,
                 is_strictly_positive=True,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_current_density_magnitude_amr_leaves,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_current_density_magnitude_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_current_density_magnitude_native_slice,
         ),
         RegisteredField(
@@ -357,7 +393,7 @@ REGISTERED_FIELD_LOOKUP = {
                 pivot_value=0.0,
                 is_strictly_positive=False,
             ),
-            amr_leaves_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_current_density_amr_leaves_by_axis,
+            amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_current_density_amr_leaves_by_axis,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_current_density_native_slice_by_axis,
         ),
     )
@@ -410,13 +446,13 @@ def validate_fields_support_amr_leaves(
     *,
     field_names: list[str] | tuple[str, ...],
 ) -> None:
-    """Ensure every name in `field_names` has a registered `amr_leaves_loader_fn`; lists every
+    """Ensure every name in `field_names` has a registered `amr_leaf_loader_fn`; lists every
     unsupported field at once (not just the first one hit), so a multi-field request fails
     upfront and completely instead of partway through processing. Assumes `field_names` are
     already known-registered (see `validate_fields`)."""
     unsupported_field_names = sorted(
         field_name for field_name in field_names
-        if REGISTERED_FIELD_LOOKUP[field_name].amr_leaves_loader_fn is None
+        if REGISTERED_FIELD_LOOKUP[field_name].amr_leaf_loader_fn is None
     )
     if unsupported_field_names:
         raise ValueError(f"the following fields do not support AMR-leaf loading: {unsupported_field_names}.")

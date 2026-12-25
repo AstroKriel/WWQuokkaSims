@@ -8,10 +8,9 @@
 import numpy
 
 ## personal
-from jormi.ww_arrays import compute_array_stats
-from jormi.ww_arrays.farrays_3d import farray_operators
+from jormi.ww_arrays.uniform_grid.farrays_3d import farray_operators
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_fields.fields_3d import (
+from jormi.ww_fields.uniform_grid.fields_3d import (
     field_models,
     field_operators,
 )
@@ -21,7 +20,7 @@ from jormi.ww_fields.fields_3d import (
 ## re-exports this file's own contents, so `from .. import fields_protocol` would need
 ## the package fully resolved while it is still mid-import -- a real circular dependency
 from ..fields_protocol import FieldsProtocol
-from ... import field_labels
+from ... import ensure_inputs, field_labels
 from ..._snapshot_readers import read_fields
 from ..._snapshot_readers.uniform_resolution import expanded_boxes
 
@@ -60,29 +59,21 @@ class _DeriveVelocityFields:
             vfield_3d=mom_vfield_3d,
             param_name="<mom_vfield_3d>",
         )
-        rho_has_zeros = compute_array_stats.check_no_zero_values(
-            array=rho_sarray_3d,
-            param_name="<rho_sfield_3d>",
-            raise_error=False,
+        ensure_inputs.ensure_physical_inputs(
+            farray_lookup={
+                "density": rho_sarray_3d,
+                "momentum": mom_varray_3d,
+            },
+            result_name="velocity",
+            definition="momentum / density",
+            region_name="the whole domain",
+            snapshot_dir=self.snapshot_dir,
         )
-        with compute_array_stats.suppress_divide_warnings():
-            v_varray = mom_varray_3d / rho_sarray_3d[numpy.newaxis, ...]
-        if not rho_has_zeros:
-            compute_array_stats.check_no_nonfinite_values(
-                array=v_varray,
-                param_name="<v_vfield_3d>",
-                raise_error=False,
-            )
-        compute_array_stats.make_nonfinites_zero(
-            array=v_varray,
-            zero_nan=True,
-            zero_posinf=True,
-            zero_neginf=True,
-        )
-        uniform_domain_3d = self.load_3d_uniform_domain(amr_level=amr_level)
+        v_varray = mom_varray_3d / rho_sarray_3d[numpy.newaxis, ...]
+        uniform_grid_domain_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level)
         return field_models.VectorField_3D.from_3d_varray(
             varray_3d=v_varray,
-            uniform_domain_3d=uniform_domain_3d,
+            uniform_grid_domain_3d=uniform_grid_domain_3d,
             field_name="velocity",
             latex_label=field_labels.VELOCITY.content,
             sim_time=self.sim_time,
@@ -119,11 +110,26 @@ class _DeriveVelocityFields:
             density_box_farray = raw_box_farray[1]
             return momentum_axis_box_farray / density_box_farray
 
+        def ensure_inputs_fn(
+            raw_farray: numpy.ndarray,
+        ) -> None:
+            ensure_inputs.ensure_physical_inputs(
+                farray_lookup={
+                    "density": raw_farray[1],
+                    "momentum": raw_farray[0],
+                },
+                result_name="velocity",
+                definition="momentum / density",
+                region_name="the leaf cells of one AMR box",
+                snapshot_dir=self.snapshot_dir,
+            )
+
         return {
             axis:
             self._load_amr_leaves_of_derived_field(
                 field_keys=(momentum_key_lookup[axis], density_key),
                 derive_fn=derive_velocity_axis_fn,
+                ensure_inputs_fn=ensure_inputs_fn,
             )
             for axis in cartesian_axes.DEFAULT_3D_AXES_ORDER
         }
@@ -145,9 +151,24 @@ class _DeriveVelocityFields:
             velocity_box_varray = momentum_box_varray / density_box_farray[numpy.newaxis, ...]
             return farray_operators.compute_varray_magnitude(velocity_box_varray)
 
+        def ensure_inputs_fn(
+            raw_farray: numpy.ndarray,
+        ) -> None:
+            ensure_inputs.ensure_physical_inputs(
+                farray_lookup={
+                    "density": raw_farray[3],
+                    "momentum": raw_farray[:3],
+                },
+                result_name="velocity_magnitude",
+                definition="|momentum| / density",
+                region_name="the leaf cells of one AMR box",
+                snapshot_dir=self.snapshot_dir,
+            )
+
         return self._load_amr_leaves_of_derived_field(
             field_keys=field_keys,
             derive_fn=derive_velocity_magnitude_fn,
+            ensure_inputs_fn=ensure_inputs_fn,
         )
 
     def load_3d_velocity_native_slice_by_axis(
@@ -167,11 +188,26 @@ class _DeriveVelocityFields:
             density_sarray_2d = raw_sarray_stack[1]
             return momentum_axis_sarray_2d / density_sarray_2d
 
+        def ensure_inputs_fn(
+            raw_farray: numpy.ndarray,
+        ) -> None:
+            ensure_inputs.ensure_physical_inputs(
+                farray_lookup={
+                    "density": raw_farray[1],
+                    "momentum": raw_farray[0],
+                },
+                result_name="velocity",
+                definition="momentum / density",
+                region_name="the native slice",
+                snapshot_dir=self.snapshot_dir,
+            )
+
         return {
             axis:
             self._load_native_slice_of_derived_field(
                 field_keys=(momentum_key_lookup[axis], density_key),
                 derive_fn=derive_velocity_axis_fn,
+                ensure_inputs_fn=ensure_inputs_fn,
                 axis_to_slice=axis_to_slice,
                 slice_coordinate=slice_coordinate,
             )
@@ -207,9 +243,24 @@ class _DeriveVelocityFields:
                 ),
             )
 
+        def ensure_inputs_fn(
+            raw_farray: numpy.ndarray,
+        ) -> None:
+            ensure_inputs.ensure_physical_inputs(
+                farray_lookup={
+                    "density": raw_farray[3],
+                    "momentum": raw_farray[:3],
+                },
+                result_name="velocity_magnitude",
+                definition="|momentum| / density",
+                region_name="the native slice",
+                snapshot_dir=self.snapshot_dir,
+            )
+
         return self._load_native_slice_of_derived_field(
             field_keys=field_keys,
             derive_fn=derive_velocity_magnitude_fn,
+            ensure_inputs_fn=ensure_inputs_fn,
             axis_to_slice=axis_to_slice,
             slice_coordinate=slice_coordinate,
         )
@@ -238,7 +289,7 @@ class _DeriveVelocityFields:
                 grad_order=grad_order,
             )
         else:
-            cell_widths_3d = self.load_3d_uniform_domain(amr_level=amr_level).cell_widths
+            cell_widths_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level).cell_widths
             num_extra_cells = expanded_boxes.compute_num_extra_cells(grad_order=grad_order)
 
             def derive_fn(
@@ -292,7 +343,7 @@ class _DeriveVelocityFields:
                 latex_label=field_labels.VELOCITY_GRADIENT.content,
             )
         else:
-            cell_widths_3d = self.load_3d_uniform_domain(amr_level=amr_level).cell_widths
+            cell_widths_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level).cell_widths
             num_extra_cells = expanded_boxes.compute_num_extra_cells(grad_order=grad_order)
 
             def derive_fn(
@@ -346,7 +397,7 @@ class _DeriveVelocityFields:
                 latex_label=field_labels.VORTICITY.content,
             )
         else:
-            cell_widths_3d = self.load_3d_uniform_domain(amr_level=amr_level).cell_widths
+            cell_widths_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level).cell_widths
             num_extra_cells = expanded_boxes.compute_num_extra_cells(grad_order=grad_order)
 
             def derive_fn(

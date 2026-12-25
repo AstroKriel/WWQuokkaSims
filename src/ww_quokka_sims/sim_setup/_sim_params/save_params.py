@@ -9,7 +9,8 @@ import dataclasses
 import pathlib
 
 ## personal
-from jormi.ww_io import manage_io, manage_log
+from huginn import manage_log
+from jormi.ww_io import manage_io
 from jormi.ww_validation import validate_types
 
 ## local
@@ -406,11 +407,10 @@ def save_sim_params(
     )
     output_path.write_text(format_params.format_param_groups(param_groups=param_group_entries))
     if verbose:
-        manage_log.log_action(
-            title="Save sim_params.toml",
-            outcome=manage_log.ActionOutcome.SUCCESS,
-            message="Saved sim_params.toml.",
-            notes={"file": str(output_path)},
+        manage_log.log_outcome(
+            "Saved sim_params.toml.",
+            status=manage_log.OutcomeStatus.SUCCESS,
+            items={"file": str(output_path)},
         )
     return output_path
 

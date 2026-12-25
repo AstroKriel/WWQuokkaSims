@@ -147,6 +147,7 @@ def load_amr_leaves_of_derived_field(
     yt_dataset: typing.Any,
     field_keys: tuple[read_fields.FieldKey, ...],
     derive_fn: collections_abc.Callable[[numpy.ndarray], numpy.ndarray],
+    ensure_inputs_fn: collections_abc.Callable[[numpy.ndarray], None] | None = None,
 ) -> read_fields.AMRLeaves:
     """
     Read a derived scalar field at every leaf cell, combining `field_keys` pointwise via
@@ -157,6 +158,9 @@ def load_amr_leaves_of_derived_field(
     axis 0 for one box's own (unmasked) cells, and must return a same-shaped scalar array.
     `derive_fn` must be pointwise (no spatial derivative): neighbouring leaf cells can sit
     at different native resolutions, so there is no well-defined stencil between them.
+
+    `ensure_inputs_fn` receives the same stack, cut down to the leaf cells, and raises if a value cannot be used;
+    cells that a finer box covers are never in the result, so they are not checked.
     """
     axis_names = [read_fields.BOXLIB_3D_AXES_LABELS[axis] for axis in cartesian_axes.DEFAULT_3D_AXES_ORDER]
     grouped_box_values: list[numpy.ndarray] = []
@@ -170,6 +174,8 @@ def load_amr_leaves_of_derived_field(
             [numpy.asarray(leaf_box.box[field_key], dtype=numpy.float64) for field_key in field_keys],
             axis=0,
         )
+        if ensure_inputs_fn is not None:
+            ensure_inputs_fn(raw_box_farray[:, leaf_box.child_mask])
         derived_box_farray = derive_fn(raw_box_farray)
         box_values = derived_box_farray[leaf_box.child_mask]
         box_positions = numpy.stack(

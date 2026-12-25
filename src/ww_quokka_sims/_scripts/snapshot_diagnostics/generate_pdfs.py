@@ -9,8 +9,7 @@ import argparse
 import typing
 
 ## personal
-from jormi.ww_fields.fields_3d import field_models
-from jormi.ww_io import manage_log
+from jormi.ww_fields.uniform_grid.fields_3d import field_models
 from jormi.ww_plots import style_figure
 from jormi.ww_validation import validate_types
 
@@ -36,6 +35,7 @@ class DiagnosticPipeline:
         num_bins: int = 20,
         use_log10_bins: bool = False,
         weight_by_cell_volume: bool = False,
+        exclude_undefined: bool = False,
     ):
         if field_comp_args.use_amr_leaves:
             field_registry.validate_fields(field_names=field_comp_args.fields)
@@ -60,6 +60,7 @@ class DiagnosticPipeline:
         self.num_bins = int(num_bins)
         self.use_log10_bins = use_log10_bins
         self.weight_by_cell_volume = weight_by_cell_volume
+        self.exclude_undefined = exclude_undefined
 
     def _pipeline(
         self,
@@ -86,6 +87,7 @@ class DiagnosticPipeline:
                 amr_level=self.amr_level,
                 use_amr_leaves=self.use_amr_leaves,
                 weight_by_cell_volume=self.weight_by_cell_volume,
+                exclude_undefined=self.exclude_undefined,
             )
             generate_pdfs.run()
 
@@ -106,7 +108,6 @@ class DiagnosticPipeline:
 
 
 def main():
-    manage_log.set_block_width_mode(manage_log.BlockWidthMode.PRACTICAL)
     style_figure.set_figure_params()
     parser = argparse.ArgumentParser(
         description="Generate PDFs of Quokka snapshots.",
@@ -131,7 +132,7 @@ def main():
         "--use-log10-bins",
         action="store_true",
         default=False,
-        help="Bin the log10(|field|) values rather than the raw-field values (default: False).",
+        help="Bin the log10(field) values rather than the raw-field values; every value must be positive (default: False).",
     )
     parser.add_argument(
         "--weight-by-cell-volume",
@@ -142,6 +143,15 @@ def main():
             " rather than the fraction of cells; requires --use-amr-leaves (default: False)."
         ),
     )
+    parser.add_argument(
+        "--exclude-undefined",
+        action="store_true",
+        default=False,
+        help=(
+            "Exclude values with no place on the axis: NaN, infinite and, with --use-log10-bins, zero or negative."
+            " The saved data records how many. Without this, such values stop the run (default: False)."
+        ),
+    )
     user_args = parser.parse_args()
     diagnostic_pipeline = DiagnosticPipeline(
         snapshot_args=cli.SnapshotArgs.from_user_args(user_args=user_args),
@@ -150,6 +160,7 @@ def main():
         num_bins=user_args.num_bins,
         use_log10_bins=user_args.use_log10_bins,
         weight_by_cell_volume=user_args.weight_by_cell_volume,
+        exclude_undefined=user_args.exclude_undefined,
     )
     diagnostic_pipeline.run()
 

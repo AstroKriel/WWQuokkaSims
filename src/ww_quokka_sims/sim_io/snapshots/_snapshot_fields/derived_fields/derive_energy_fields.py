@@ -8,10 +8,9 @@
 import numpy
 
 ## personal
-from jormi.ww_arrays import compute_array_stats
-from jormi.ww_arrays.farrays_3d import farray_operators
+from jormi.ww_arrays.uniform_grid.farrays_3d import farray_operators
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_fields.fields_3d import (
+from jormi.ww_fields.uniform_grid.fields_3d import (
     decompose_fields,
     field_models,
     compute_fields,
@@ -24,7 +23,7 @@ from jormi.ww_validation import validate_types
 ## the package fully resolved while it is still mid-import -- a real circular dependency
 from ..fields_protocol import FieldsProtocol
 from ..read_fields import HelmholtzKineticEnergy
-from ... import field_labels
+from ... import ensure_inputs, field_labels
 from ..._snapshot_readers import read_fields
 from ..._snapshot_readers.native_resolution import native_slice, native_values
 
@@ -64,31 +63,23 @@ class _DeriveEnergyFields:
             vfield_3d=mom_vfield_3d,
             param_name="<mom_vfield_3d>",
         )
-        rho_has_zeros = compute_array_stats.check_no_zero_values(
-            array=rho_sarray_3d,
-            param_name="<rho_sfield_3d>",
-            raise_error=False,
+        ensure_inputs.ensure_physical_inputs(
+            farray_lookup={
+                "density": rho_sarray_3d,
+                "momentum": mom_varray_3d,
+            },
+            result_name="kinetic_energy",
+            definition="0.5 * |momentum|^2 / density",
+            region_name="the whole domain",
+            snapshot_dir=self.snapshot_dir,
         )
-        with compute_array_stats.suppress_divide_warnings():
-            E_kin_sarray_3d = 0.5 * farray_operators.compute_sum_of_varray_comps_squared(
-                mom_varray_3d,
-            ) / rho_sarray_3d
-        if not rho_has_zeros:
-            compute_array_stats.check_no_nonfinite_values(
-                array=E_kin_sarray_3d,
-                param_name="<E_kin_sfield_3d>",
-                raise_error=False,
-            )
-        compute_array_stats.make_nonfinites_zero(
-            array=E_kin_sarray_3d,
-            zero_nan=True,
-            zero_posinf=True,
-            zero_neginf=True,
-        )
-        uniform_domain_3d = self.load_3d_uniform_domain(amr_level=amr_level)
+        E_kin_sarray_3d = 0.5 * farray_operators.compute_sum_of_varray_comps_squared(
+            mom_varray_3d,
+        ) / rho_sarray_3d
+        uniform_grid_domain_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level)
         return field_models.ScalarField_3D.from_3d_sarray(
             sarray_3d=E_kin_sarray_3d,
-            uniform_domain_3d=uniform_domain_3d,
+            uniform_grid_domain_3d=uniform_grid_domain_3d,
             field_name="kinetic_energy",
             latex_label=field_labels.KINETIC_ENERGY.content,
             sim_time=self.sim_time,
@@ -112,9 +103,24 @@ class _DeriveEnergyFields:
             momentum_sq_box_farray = farray_operators.compute_sum_of_varray_comps_squared(momentum_box_varray)
             return 0.5 * momentum_sq_box_farray / density_box_farray
 
+        def ensure_inputs_fn(
+            raw_farray: numpy.ndarray,
+        ) -> None:
+            ensure_inputs.ensure_physical_inputs(
+                farray_lookup={
+                    "density": raw_farray[3],
+                    "momentum": raw_farray[:3],
+                },
+                result_name="kinetic_energy",
+                definition="0.5 * |momentum|^2 / density",
+                region_name="the leaf cells of one AMR box",
+                snapshot_dir=self.snapshot_dir,
+            )
+
         return self._load_amr_leaves_of_derived_field(
             field_keys=field_keys,
             derive_fn=derive_kinetic_energy_fn,
+            ensure_inputs_fn=ensure_inputs_fn,
         )
 
     def load_3d_kinetic_energy_native_slice(
@@ -140,9 +146,24 @@ class _DeriveEnergyFields:
             momentum_sq_sarray_2d = numpy.sum(momentum_varray_2d**2, axis=0)
             return 0.5 * momentum_sq_sarray_2d / density_sarray_2d
 
+        def ensure_inputs_fn(
+            raw_farray: numpy.ndarray,
+        ) -> None:
+            ensure_inputs.ensure_physical_inputs(
+                farray_lookup={
+                    "density": raw_farray[3],
+                    "momentum": raw_farray[:3],
+                },
+                result_name="kinetic_energy",
+                definition="0.5 * |momentum|^2 / density",
+                region_name="the native slice",
+                snapshot_dir=self.snapshot_dir,
+            )
+
         return self._load_native_slice_of_derived_field(
             field_keys=field_keys,
             derive_fn=derive_kinetic_energy_fn,
+            ensure_inputs_fn=ensure_inputs_fn,
             axis_to_slice=axis_to_slice,
             slice_coordinate=slice_coordinate,
         )
@@ -258,6 +279,15 @@ class _DeriveEnergyFields:
             sfield_3d=kinetic_energy_sfield_3d,
             param_name="<E_kin_sfield_3d>",
         )
+        ensure_inputs.ensure_physical_inputs(
+            farray_lookup={
+                "total_energy": E_tot_sarray,
+            },
+            result_name="internal_energy",
+            definition="total_energy - kinetic_energy - magnetic_energy",
+            region_name="the whole domain",
+            snapshot_dir=self.snapshot_dir,
+        )
         E_int_sarray = E_tot_sarray - E_kin_sarray_3d
         if self._is_vfield_keys_available(field_name="magnetic"):
             if magnetic_energy_sfield_3d is None:
@@ -271,22 +301,20 @@ class _DeriveEnergyFields:
                 sfield_3d=resolved_magnetic_energy_sfield_3d,
                 param_name="<E_mag_sfield_3d>",
             )
+            ensure_inputs.ensure_physical_inputs(
+                farray_lookup={
+                    "magnetic_energy": E_mag_sarray,
+                },
+                result_name="internal_energy",
+                definition="total_energy - kinetic_energy - magnetic_energy",
+                region_name="the whole domain",
+                snapshot_dir=self.snapshot_dir,
+            )
             E_int_sarray -= E_mag_sarray
-        compute_array_stats.check_no_nonfinite_values(
-            array=E_int_sarray,
-            param_name="<E_int_sfield_3d>",
-            raise_error=False,
-        )
-        compute_array_stats.make_nonfinites_zero(
-            array=E_int_sarray,
-            zero_nan=True,
-            zero_posinf=True,
-            zero_neginf=True,
-        )
-        uniform_domain_3d = self.load_3d_uniform_domain(amr_level=amr_level)
+        uniform_grid_domain_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level)
         return field_models.ScalarField_3D.from_3d_sarray(
             sarray_3d=E_int_sarray,
-            uniform_domain_3d=uniform_domain_3d,
+            uniform_grid_domain_3d=uniform_grid_domain_3d,
             field_name="internal_energy",
             latex_label=field_labels.INTERNAL_ENERGY.content,
             sim_time=self.sim_time,
@@ -310,6 +338,15 @@ class _DeriveEnergyFields:
             reference_leaves=total_energy_leaves,
             other_leaves=kinetic_energy_leaves,
         )
+        ensure_inputs.ensure_physical_inputs(
+            farray_lookup={
+                "total_energy": total_energy_leaves.values,
+            },
+            result_name="internal_energy",
+            definition="total_energy - kinetic_energy - magnetic_energy",
+            region_name="the leaf cells",
+            snapshot_dir=self.snapshot_dir,
+        )
         internal_energy_values = total_energy_leaves.values - kinetic_energy_leaves.values
         if self._is_vfield_keys_available(field_name="magnetic"):
             if magnetic_energy_leaves is None:
@@ -320,18 +357,16 @@ class _DeriveEnergyFields:
                 reference_leaves=total_energy_leaves,
                 other_leaves=resolved_magnetic_energy_leaves,
             )
+            ensure_inputs.ensure_physical_inputs(
+                farray_lookup={
+                    "magnetic_energy": resolved_magnetic_energy_leaves.values,
+                },
+                result_name="internal_energy",
+                definition="total_energy - kinetic_energy - magnetic_energy",
+                region_name="the leaf cells",
+                snapshot_dir=self.snapshot_dir,
+            )
             internal_energy_values = internal_energy_values - resolved_magnetic_energy_leaves.values
-        compute_array_stats.check_no_nonfinite_values(
-            array=internal_energy_values,
-            param_name="<internal_energy_leaves.values>",
-            raise_error=False,
-        )
-        compute_array_stats.make_nonfinites_zero(
-            array=internal_energy_values,
-            zero_nan=True,
-            zero_posinf=True,
-            zero_neginf=True,
-        )
         return read_fields.AMRLeaves(
             values=internal_energy_values,
             cell_widths=total_energy_leaves.cell_widths,
@@ -364,6 +399,15 @@ class _DeriveEnergyFields:
             reference_cell_width_2d=total_energy_cell_width_2d,
             other_cell_width_2d=kinetic_energy_cell_width_2d,
         )
+        ensure_inputs.ensure_physical_inputs(
+            farray_lookup={
+                "total_energy": total_energy_sarray_2d,
+            },
+            result_name="internal_energy",
+            definition="total_energy - kinetic_energy - magnetic_energy",
+            region_name="the native slice",
+            snapshot_dir=self.snapshot_dir,
+        )
         internal_energy_sarray_2d = total_energy_sarray_2d - kinetic_energy_sarray_2d
         if self._is_vfield_keys_available(field_name="magnetic"):
             if magnetic_energy_native_slice is None:
@@ -377,55 +421,76 @@ class _DeriveEnergyFields:
                 reference_cell_width_2d=total_energy_cell_width_2d,
                 other_cell_width_2d=resolved_magnetic_energy_cell_width_2d,
             )
+            ensure_inputs.ensure_physical_inputs(
+                farray_lookup={
+                    "magnetic_energy": resolved_magnetic_energy_sarray_2d,
+                },
+                result_name="internal_energy",
+                definition="total_energy - kinetic_energy - magnetic_energy",
+                region_name="the native slice",
+                snapshot_dir=self.snapshot_dir,
+            )
             internal_energy_sarray_2d = internal_energy_sarray_2d - resolved_magnetic_energy_sarray_2d
-        compute_array_stats.check_no_nonfinite_values(
-            array=internal_energy_sarray_2d,
-            param_name="<internal_energy_sarray_2d>",
-            raise_error=False,
-        )
-        compute_array_stats.make_nonfinites_zero(
-            array=internal_energy_sarray_2d,
-            zero_nan=True,
-            zero_posinf=True,
-            zero_neginf=True,
-        )
         return internal_energy_sarray_2d, total_energy_cell_width_2d
 
     def compute_pressure_sfield(
         self: FieldsProtocol,
         *,
-        gamma: float = 5.0 / 3.0,
         magnetic_energy_sfield_3d: field_models.ScalarField_3D | None = None,
         amr_level: int = 0,
         use_chunked_reader: bool = False,
     ) -> field_models.ScalarField_3D:
         """
-        Compute thermal pressure: `p = (gamma - 1) * e_int`.
+        Compute thermal pressure: `p = (gamma - 1) * e_int`, or `p = rho * cs^2` for an isothermal gas.
+
+        Uses, in order: the pressure that Quokka stored, which requires `derived_vars = "gas_pressure"` in the
+        param TOML file; the equation of state that Quokka stored. Raises if neither is there.
 
         `magnetic_energy_sfield_3d` lets a caller that already computed `e_mag` pass it in,
         instead of paying for `|vec(b)|^2` a second time. See `_load_3d_sarray` for `use_chunked_reader`.
         """
-        validate_types.ensure_finite_float(
-            param=gamma,
-            param_name="gamma",
-            allow_none=False,
-            require_positive=True,
-            allow_zero=False,
-        )
-        internal_energy_sfield_3d = self.compute_internal_energy_sfield(
-            magnetic_energy_sfield_3d=magnetic_energy_sfield_3d,
-            amr_level=amr_level,
-            use_chunked_reader=use_chunked_reader,
-        )
-        E_int_sarray = field_models.extract_3d_sarray(
-            sfield_3d=internal_energy_sfield_3d,
-            param_name="<E_int_sfield_3d>",
-        )
-        p_sarray = (gamma - 1.0) * E_int_sarray
-        uniform_domain_3d = self.load_3d_uniform_domain(amr_level=amr_level)
+        eos = self._resolve_eos_for_pressure()
+        if eos is None:
+            return self.load_3d_sfield(
+                field_key=self._get_sfield_key(field_name="gas_pressure"),
+                field_name="pressure",
+                latex_label=field_labels.PRESSURE.content,
+                amr_level=amr_level,
+                use_chunked_reader=use_chunked_reader,
+            )
+        elif eos.cs_isothermal is not None:
+            rho_sarray_3d = field_models.extract_3d_sarray(
+                sfield_3d=self.load_3d_density_sfield(
+                    amr_level=amr_level,
+                    use_chunked_reader=use_chunked_reader,
+                ),
+                param_name="<rho_sfield_3d>",
+            )
+            ensure_inputs.ensure_physical_inputs(
+                farray_lookup={
+                    "density": rho_sarray_3d,
+                },
+                result_name="pressure",
+                definition="density * cs_isothermal^2",
+                region_name="the whole domain",
+                snapshot_dir=self.snapshot_dir,
+            )
+            p_sarray = rho_sarray_3d * eos.cs_isothermal**2
+        else:
+            internal_energy_sfield_3d = self.compute_internal_energy_sfield(
+                magnetic_energy_sfield_3d=magnetic_energy_sfield_3d,
+                amr_level=amr_level,
+                use_chunked_reader=use_chunked_reader,
+            )
+            E_int_sarray = field_models.extract_3d_sarray(
+                sfield_3d=internal_energy_sfield_3d,
+                param_name="<E_int_sfield_3d>",
+            )
+            p_sarray = (eos.gamma - 1.0) * E_int_sarray
+        uniform_grid_domain_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level)
         return field_models.ScalarField_3D.from_3d_sarray(
             sarray_3d=p_sarray,
-            uniform_domain_3d=uniform_domain_3d,
+            uniform_grid_domain_3d=uniform_grid_domain_3d,
             field_name="pressure",
             latex_label=field_labels.PRESSURE.content,
             sim_time=self.sim_time,
@@ -434,62 +499,87 @@ class _DeriveEnergyFields:
     def load_3d_pressure_amr_leaves(
         self: FieldsProtocol,
         *,
-        gamma: float = 5.0 / 3.0,
         magnetic_energy_leaves: read_fields.AMRLeaves | None = None,
     ) -> read_fields.AMRLeaves:
         """
-        Load thermal pressure `p = (gamma - 1) * e_int` at every leaf cell across the full AMR
-        hierarchy.
+        Load thermal pressure at every leaf cell across the full AMR hierarchy. See `compute_pressure_sfield` for
+        where it comes from.
 
         `magnetic_energy_leaves` lets a caller that already computed `e_mag` pass it in,
         instead of paying for `|vec(b)|^2` a second time.
         """
-        validate_types.ensure_finite_float(
-            param=gamma,
-            param_name="gamma",
-            allow_none=False,
-            require_positive=True,
-            allow_zero=False,
-        )
-        internal_energy_leaves = self.load_3d_internal_energy_amr_leaves(
-            magnetic_energy_leaves=magnetic_energy_leaves,
-        )
-        pressure_values = (gamma - 1.0) * internal_energy_leaves.values
-        return read_fields.AMRLeaves(
-            values=pressure_values,
-            cell_widths=internal_energy_leaves.cell_widths,
-            positions=internal_energy_leaves.positions,
-        )
+        eos = self._resolve_eos_for_pressure()
+        if eos is None:
+            return self.load_amr_leaves(field_key=self._get_sfield_key(field_name="gas_pressure"))
+        elif eos.cs_isothermal is not None:
+            density_leaves = self.load_3d_density_amr_leaves()
+            ensure_inputs.ensure_physical_inputs(
+                farray_lookup={
+                    "density": density_leaves.values,
+                },
+                result_name="pressure",
+                definition="density * cs_isothermal^2",
+                region_name="the leaf cells",
+                snapshot_dir=self.snapshot_dir,
+            )
+            return read_fields.AMRLeaves(
+                values=density_leaves.values * eos.cs_isothermal**2,
+                cell_widths=density_leaves.cell_widths,
+                positions=density_leaves.positions,
+            )
+        else:
+            internal_energy_leaves = self.load_3d_internal_energy_amr_leaves(
+                magnetic_energy_leaves=magnetic_energy_leaves,
+            )
+            return read_fields.AMRLeaves(
+                values=(eos.gamma - 1.0) * internal_energy_leaves.values,
+                cell_widths=internal_energy_leaves.cell_widths,
+                positions=internal_energy_leaves.positions,
+            )
 
     def load_3d_pressure_native_slice(
         self: FieldsProtocol,
         *,
-        gamma: float = 5.0 / 3.0,
         axis_to_slice: cartesian_axes.CartesianAxis_3D,
         slice_coordinate: float,
         magnetic_energy_native_slice: tuple[numpy.ndarray, numpy.ndarray] | None = None,
     ) -> tuple[numpy.ndarray, numpy.ndarray]:
         """
-        Load thermal pressure `p = (gamma - 1) * e_int`, and its per-pixel native `dx`, on a
-        genuine AMR-native slice.
+        Load thermal pressure, and its per-pixel native `dx`, on a genuine AMR-native slice. See
+        `compute_pressure_sfield` for where it comes from.
 
         `magnetic_energy_native_slice` lets a caller that already computed `e_mag` pass it in,
         instead of paying for `|vec(b)|^2` a second time.
         """
-        validate_types.ensure_finite_float(
-            param=gamma,
-            param_name="gamma",
-            allow_none=False,
-            require_positive=True,
-            allow_zero=False,
-        )
-        internal_energy_sarray_2d, internal_energy_cell_width_2d = self.load_3d_internal_energy_native_slice(
-            axis_to_slice=axis_to_slice,
-            slice_coordinate=slice_coordinate,
-            magnetic_energy_native_slice=magnetic_energy_native_slice,
-        )
-        pressure_sarray_2d = (gamma - 1.0) * internal_energy_sarray_2d
-        return pressure_sarray_2d, internal_energy_cell_width_2d
+        eos = self._resolve_eos_for_pressure()
+        if eos is None:
+            return self.load_native_slice_sarray(
+                field_key=self._get_sfield_key(field_name="gas_pressure"),
+                axis_to_slice=axis_to_slice,
+                slice_coordinate=slice_coordinate,
+            )
+        elif eos.cs_isothermal is not None:
+            rho_sarray_2d, rho_cell_width_2d = self.load_3d_density_native_slice(
+                axis_to_slice=axis_to_slice,
+                slice_coordinate=slice_coordinate,
+            )
+            ensure_inputs.ensure_physical_inputs(
+                farray_lookup={
+                    "density": rho_sarray_2d,
+                },
+                result_name="pressure",
+                definition="density * cs_isothermal^2",
+                region_name="the native slice",
+                snapshot_dir=self.snapshot_dir,
+            )
+            return rho_sarray_2d * eos.cs_isothermal**2, rho_cell_width_2d
+        else:
+            internal_energy_sarray_2d, internal_energy_cell_width_2d = self.load_3d_internal_energy_native_slice(
+                axis_to_slice=axis_to_slice,
+                slice_coordinate=slice_coordinate,
+                magnetic_energy_native_slice=magnetic_energy_native_slice,
+            )
+            return (eos.gamma - 1.0) * internal_energy_sarray_2d, internal_energy_cell_width_2d
 
     def compute_helmholtz_kinetic_energy(
         self: FieldsProtocol,
@@ -503,7 +593,7 @@ class _DeriveEnergyFields:
         `use_chunked_reader` only affects reading `vec(v)`/`rho` in (see `_load_3d_sarray`); the
         Helmholtz decomposition itself still needs the full domain array, the same as an FFT.
         """
-        uniform_domain_3d = self.load_3d_uniform_domain(amr_level=amr_level)
+        uniform_grid_domain_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level)
         v_vfield_3d = self.compute_velocity_vfield(
             amr_level=amr_level,
             use_chunked_reader=use_chunked_reader,
@@ -538,56 +628,23 @@ class _DeriveEnergyFields:
         E_kin_bulk_sarray = 0.5 * rho_sarray_3d * farray_operators.compute_sum_of_varray_comps_squared(
             v_bulk_varray,
         )
-        compute_array_stats.check_no_nonfinite_values(
-            array=E_kin_div_sarray,
-            param_name="<E_kin_div_sfield_3d>",
-            raise_error=False,
-        )
-        compute_array_stats.make_nonfinites_zero(
-            array=E_kin_div_sarray,
-            zero_nan=True,
-            zero_posinf=True,
-            zero_neginf=True,
-        )
-        compute_array_stats.check_no_nonfinite_values(
-            array=E_kin_sol_sarray,
-            param_name="<E_kin_sol_sfield_3d>",
-            raise_error=False,
-        )
-        compute_array_stats.make_nonfinites_zero(
-            array=E_kin_sol_sarray,
-            zero_nan=True,
-            zero_posinf=True,
-            zero_neginf=True,
-        )
-        compute_array_stats.check_no_nonfinite_values(
-            array=E_kin_bulk_sarray,
-            param_name="<E_kin_bulk_sfield_3d>",
-            raise_error=False,
-        )
-        compute_array_stats.make_nonfinites_zero(
-            array=E_kin_bulk_sarray,
-            zero_nan=True,
-            zero_posinf=True,
-            zero_neginf=True,
-        )
         E_kin_div_sfield_3d = field_models.ScalarField_3D.from_3d_sarray(
             sarray_3d=E_kin_div_sarray,
-            uniform_domain_3d=uniform_domain_3d,
+            uniform_grid_domain_3d=uniform_grid_domain_3d,
             field_name="kinetic_energy_div",
             latex_label=field_labels.KINETIC_ENERGY_COMPRESSIVE.content,
             sim_time=self.sim_time,
         )
         E_kin_sol_sfield_3d = field_models.ScalarField_3D.from_3d_sarray(
             sarray_3d=E_kin_sol_sarray,
-            uniform_domain_3d=uniform_domain_3d,
+            uniform_grid_domain_3d=uniform_grid_domain_3d,
             field_name="kinetic_energy_sol",
             latex_label=field_labels.KINETIC_ENERGY_SOLENOIDAL.content,
             sim_time=self.sim_time,
         )
         E_kin_bulk_sfield_3d = field_models.ScalarField_3D.from_3d_sarray(
             sarray_3d=E_kin_bulk_sarray,
-            uniform_domain_3d=uniform_domain_3d,
+            uniform_grid_domain_3d=uniform_grid_domain_3d,
             field_name="kinetic_energy_bulk",
             latex_label=field_labels.KINETIC_ENERGY_BULK.content,
             sim_time=self.sim_time,

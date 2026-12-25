@@ -14,14 +14,15 @@ import typing
 import numpy
 
 ## personal
+from huginn import manage_log
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_fields.fields_3d import field_models
+from jormi.ww_fields.uniform_grid.fields_3d import field_models
 from jormi.ww_fns import parallel_dispatch
-from jormi.ww_io import manage_log
 from jormi.ww_validation import validate_types
 
 ## local
 from ww_quokka_sims._scripts.snapshot_tools import cli
+from ww_quokka_sims.sim_io.field_diagnostics import name_output_files
 from ww_quokka_sims.sim_io.snapshots import (
     field_registry,
     find_snapshots,
@@ -73,7 +74,10 @@ def _get_sim_time(
     sim_time = field.sim_time
     if (sim_time is None) or (not numpy.isfinite(sim_time)):
         msg = f"Invalid sim_time for field: {sim_time!r}."
-        manage_log.log_error(text=msg)
+        manage_log.log_outcome(
+            msg,
+            status=manage_log.OutcomeStatus.ERROR,
+        )
         raise RuntimeError(msg)
     return float(sim_time)
 
@@ -98,7 +102,11 @@ class FieldExtractor:
     ) -> str:
         field_name = self.field_args.registered_field.name
         padded_step_index_string = step_index.get_padded_string(index_width=index_width)
-        return f"{field_name}-index={padded_step_index_string}-amr_level={self.field_args.amr_level}.npz"
+        settings_tag = name_output_files.make_settings_tag(
+            amr_level=self.field_args.amr_level,
+            eos_tag=self.field_args.registered_field.eos_tag,
+        )
+        return f"{field_name}-index={padded_step_index_string}{settings_tag}.npz"
 
     def _load_field(
         self,
@@ -366,7 +374,6 @@ class DatasetPipeline:
 
 
 def main():
-    manage_log.set_block_width_mode(manage_log.BlockWidthMode.PRACTICAL)
     parser = argparse.ArgumentParser(
         description="Extract and save full-domain Quokka field data.",
         parents=[

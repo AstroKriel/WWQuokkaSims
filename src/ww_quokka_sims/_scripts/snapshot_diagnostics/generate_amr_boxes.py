@@ -9,7 +9,7 @@ import argparse
 import pathlib
 
 ## personal
-from jormi.ww_io import manage_log
+from huginn import manage_log
 
 ## local
 from ww_quokka_sims.sim_io.snapshots import find_snapshots, load_snapshot
@@ -36,7 +36,7 @@ def generate_amr_box_layouts(
         padded_index = step_index.get_padded_string(index_width=index_width)
         layout_file_path = data_dir / f"amr_boxes-index={padded_index}.json"
         if layout_file_path.exists() and not overwrite:
-            manage_log.log_note(text=f"skipping (already exists): {layout_file_path}")
+            manage_log.log_note(f"skipping (already exists): {layout_file_path}")
             continue
         with load_snapshot.QuokkaSnapshot(
                 snapshot_dir=snapshot_dir,
@@ -44,7 +44,7 @@ def generate_amr_box_layouts(
         ) as snapshot:
             box_layout = snapshot.load_amr_box_layout(step_index=step_index)
         box_layout.save_to_file(file_path=layout_file_path)
-        manage_log.log_note(text=f"saved: {layout_file_path} ({len(box_layout.boxes)} boxes)")
+        manage_log.log_note(f"saved: {layout_file_path} ({len(box_layout.boxes)} boxes)")
 
 
 ##

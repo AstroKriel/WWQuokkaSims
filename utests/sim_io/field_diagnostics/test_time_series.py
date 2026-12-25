@@ -14,8 +14,9 @@ import unittest.mock
 import numpy
 
 ## personal
-from jormi.ww_fields.fields_3d import domain_models, field_models
+from jormi.ww_fields.uniform_grid.fields_3d import domain_models, field_models
 from jormi.ww_plots import latex_labels
+from jormi.ww_types import bounds_types
 
 ## local
 from ww_quokka_sims.sim_io.field_diagnostics import time_series
@@ -32,14 +33,18 @@ def _make_scalar_field(
     value: float = 1.0,
     sim_time: float = 0.5,
 ) -> field_models.ScalarField_3D:
-    uniform_domain_3d = domain_models.UniformDomain_3D(
+    unit_bounds = bounds_types.StrictlyIncreasingBounds(
+        lower=0.0,
+        upper=1.0,
+    )
+    uniform_grid_domain_3d = domain_models.UniformGridDomain_3D(
         periodicity=(True, True, True),
-        domain_bounds=((0.0, 1.0), (0.0, 1.0), (0.0, 1.0)),
+        domain_bounds=(unit_bounds, unit_bounds, unit_bounds),
         resolution=(2, 2, 2),
     )
     return field_models.ScalarField_3D.from_3d_sarray(
         sarray_3d=numpy.full((2, 2, 2), value),
-        uniform_domain_3d=uniform_domain_3d,
+        uniform_grid_domain_3d=uniform_grid_domain_3d,
         field_name="density",
         latex_label=latex_label,
         sim_time=sim_time,
@@ -117,6 +122,22 @@ class TestComputeTimePointLabel(unittest.TestCase):
         ## a regression here (e.g. always saying "rms" regardless of which statistic ran) is exactly
         ## the bug this suite exists to catch
         self.assertEqual(time_point.latex_label.label, r"$\mathrm{total}\big(\rho\big)$")
+
+
+class TestComputeStatistic(unittest.TestCase):
+
+    def test_rejects_fields_with_undefined_values(
+        self,
+    ):
+        field_statistic = time_series.FieldStatistic(
+            name="rms",
+            _compute_fn=lambda field_3d: 1.0,
+        )
+        self.assertEqual(field_statistic.compute_statistic(field_3d=_make_scalar_field()), 1.0)
+        for bad_value in (numpy.nan, numpy.inf):
+            with self.subTest(bad_value=bad_value):
+                with self.assertRaisesRegex(ValueError, "the rms of `density`: 8 of 8 values"):
+                    field_statistic.compute_statistic(field_3d=_make_scalar_field(value=bad_value))
 
 
 class TestTimePointRoundTrip(unittest.TestCase):

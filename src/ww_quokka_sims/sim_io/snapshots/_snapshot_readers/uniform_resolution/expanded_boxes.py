@@ -14,7 +14,7 @@ from collections import abc as collections_abc
 import numpy
 
 ## personal
-from jormi.ww_arrays.farrays_3d import difference_sarrays
+from jormi.ww_arrays.uniform_grid.farrays_3d import difference_sarrays
 from jormi.ww_fields import cartesian_axes
 
 ## local
@@ -64,8 +64,8 @@ def compute_num_extra_cells(
     grad_order: int,
 ) -> int:
     """Extra cells needed per side for a centered `grad_order` finite difference."""
-    if grad_order not in difference_sarrays.GRAD_FN_LOOKUP:
-        valid_grad_orders = tuple(difference_sarrays.GRAD_FN_LOOKUP.keys())
+    if grad_order not in difference_sarrays.CENTERED_DIFFERENCE_FUNCTION_LOOKUP:
+        valid_grad_orders = tuple(difference_sarrays.CENTERED_DIFFERENCE_FUNCTION_LOOKUP.keys())
         raise ValueError(f"`grad_order` must be one of {valid_grad_orders}; got {grad_order}.")
     return grad_order // 2
 

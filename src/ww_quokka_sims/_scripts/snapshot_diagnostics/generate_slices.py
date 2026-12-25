@@ -9,8 +9,7 @@ import argparse
 import typing
 
 ## personal
-from jormi.ww_fields.fields_3d import field_models
-from jormi.ww_io import manage_log
+from jormi.ww_fields.uniform_grid.fields_3d import field_models
 from jormi.ww_plots import style_figure
 from jormi.ww_validation import validate_types
 
@@ -113,7 +112,6 @@ class DiagnosticPipeline:
         resolved_inputs = cli.resolve_inputs(
             snapshot_args=self.snapshot_args,
             output_args=self.diagnostic_output_args,
-            max_elems=100,
         )
         if resolved_inputs is not None:
             self._pipeline(resolved_inputs=resolved_inputs)
@@ -125,7 +123,6 @@ class DiagnosticPipeline:
 
 
 def main():
-    manage_log.set_block_width_mode(manage_log.BlockWidthMode.PRACTICAL)
     style_figure.set_figure_params()
     parser = argparse.ArgumentParser(
         description="Generate midplane slices of Quokka snapshots.",
@@ -192,6 +189,7 @@ def main():
             figures_dir=figures_dir,
             fields_to_plot=validate_types.as_tuple(param=user_args.fields),
             apply_log10_plot=user_args.apply_log10_plot,
+            amr_level=user_args.amr_level,
         )
 
 

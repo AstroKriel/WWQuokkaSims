@@ -14,8 +14,9 @@ import numpy
 
 ## personal
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_fields.fields_3d import domain_models, field_models
+from jormi.ww_fields.uniform_grid.fields_3d import domain_models, field_models
 from jormi.ww_plots import latex_labels
+from jormi.ww_types import bounds_types
 
 ## local
 from ww_quokka_sims.sim_io.field_diagnostics import slices
@@ -31,9 +32,22 @@ from ww_quokka_sims.sim_io.snapshots import (
 ##
 
 ## distinct bounds per axis, so a swapped axis-pairing shows up as a wrong bounds pair
-_UNIFORM_DOMAIN = domain_models.UniformDomain_3D(
+_UNIFORM_GRID_DOMAIN = domain_models.UniformGridDomain_3D(
     periodicity=(True, True, True),
-    domain_bounds=((0.0, 1.0), (0.0, 2.0), (0.0, 3.0)),
+    domain_bounds=(
+        bounds_types.StrictlyIncreasingBounds(
+            lower=0.0,
+            upper=1.0,
+        ),
+        bounds_types.StrictlyIncreasingBounds(
+            lower=0.0,
+            upper=2.0,
+        ),
+        bounds_types.StrictlyIncreasingBounds(
+            lower=0.0,
+            upper=3.0,
+        ),
+    ),
     resolution=(3, 3, 3),
 )
 
@@ -62,7 +76,7 @@ class TestGetSliceBounds(unittest.TestCase):
         self,
     ):
         bounds = slices.get_slice_bounds(
-            uniform_domain=_UNIFORM_DOMAIN,
+            uniform_grid_domain=_UNIFORM_GRID_DOMAIN,
             axis_to_slice=cartesian_axes.CartesianAxis_3D.X2,
         )
         self.assertEqual(bounds, ((0.0, 1.0), (0.0, 2.0)))
@@ -71,7 +85,7 @@ class TestGetSliceBounds(unittest.TestCase):
         self,
     ):
         bounds = slices.get_slice_bounds(
-            uniform_domain=_UNIFORM_DOMAIN,
+            uniform_grid_domain=_UNIFORM_GRID_DOMAIN,
             axis_to_slice=cartesian_axes.CartesianAxis_3D.X1,
         )
         self.assertEqual(bounds, ((0.0, 1.0), (0.0, 3.0)))
@@ -80,7 +94,7 @@ class TestGetSliceBounds(unittest.TestCase):
         self,
     ):
         bounds = slices.get_slice_bounds(
-            uniform_domain=_UNIFORM_DOMAIN,
+            uniform_grid_domain=_UNIFORM_GRID_DOMAIN,
             axis_to_slice=cartesian_axes.CartesianAxis_3D.X0,
         )
         self.assertEqual(bounds, ((0.0, 2.0), (0.0, 3.0)))
@@ -96,7 +110,7 @@ class TestSliceField(unittest.TestCase):
         return slices.slice_3d_farray(
             farray_3d=_SARRAY_3D,
             axis_to_slice=axis_to_slice,
-            uniform_domain=_UNIFORM_DOMAIN,
+            uniform_grid_domain=_UNIFORM_GRID_DOMAIN,
             comp_latex_label=latex_labels.LatexLabel(content=r"\rho"),
             sim_time=0.0,
             step_index=find_snapshots.StepIndex.from_value(step_index_value=0),
