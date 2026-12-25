@@ -188,9 +188,9 @@ class TestMakeSettingsTag(unittest.TestCase):
         self.assertEqual(
             name_output_files.make_settings_tag(
                 amr_level=None,
-                eos_tag="-gamma=1.4",
+                eos_tag="-eos=snapshot",
             ),
-            "-gamma=1.4",
+            "-eos=snapshot",
         )
 
 

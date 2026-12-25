@@ -5,23 +5,19 @@
 ##
 
 ## stdlib
-import argparse
 import pathlib
 import tempfile
 import unittest
-import unittest.mock
 
 ## third-party
 import numpy
 
 ## personal
-from huginn import manage_log
 from jormi.ww_fields import cartesian_axes
 from jormi.ww_fields.uniform_grid.fields_3d import domain_models
 
 ## local
 from utests.sim_io.snapshots import write_plotfile
-from ww_quokka_sims._scripts.snapshot_tools import cli
 from ww_quokka_sims.sim_io.snapshots import equation_of_state, field_registry, load_snapshot
 
 ##
@@ -67,7 +63,7 @@ class TestReadStoredEOS(unittest.TestCase):
     def _read(
         self,
         metadata_text: str,
-    ) -> equation_of_state.EquationOfState | None:
+    ) -> equation_of_state.EquationOfState:
         with tempfile.TemporaryDirectory() as tmp_dir:
             snapshot_dir = pathlib.Path(tmp_dir)
             (snapshot_dir / "metadata.yaml").write_text(metadata_text)
@@ -93,16 +89,37 @@ class TestReadStoredEOS(unittest.TestCase):
                     cs_isothermal=1e-5,
                 ),
             ),
-            ("units:\n  unit_length: 1\n", None),
-            ("{}\n", None),
         ):
             with self.subTest(metadata_text=metadata_text):
                 self.assertEqual(self._read(metadata_text), expected_eos)
 
-    def test_missing_file_means_nothing_was_stored(
+    def test_says_what_to_add_if_nothing_is_stored(
         self,
     ):
-        self.assertIsNone(equation_of_state.read_stored_eos(snapshot_dir=pathlib.Path("/does/not/exist")))
+        message = "neither `gas_pressure` nor.*add this line to the end of that file.*`eos: {backend: ideal, gamma: <"
+        for metadata_text in ("units:\n  unit_length: 1\n", "{}\n", ""):
+            with self.subTest(metadata_text=metadata_text):
+                with self.assertRaisesRegex(ValueError, message):
+                    _ = self._read(metadata_text)
+        with self.assertRaisesRegex(ValueError, message):
+            _ = equation_of_state.read_stored_eos(snapshot_dir=pathlib.Path("/does/not/exist"))
+
+    def test_reads_the_line_that_the_error_says_to_add(
+        self,
+    ):
+        metadata_text = "units:\n  unit_length: .nan\nquokka_version: 1\n"
+        for line_to_add, expected_eos in (
+            ("eos: {backend: ideal, gamma: 1.4}", equation_of_state.EquationOfState(gamma=1.4)),
+            (
+                "eos: {backend: ideal, gamma: 1, cs_isothermal: 0.2}",
+                equation_of_state.EquationOfState(
+                    gamma=1.0,
+                    cs_isothermal=0.2,
+                ),
+            ),
+        ):
+            with self.subTest(line_to_add=line_to_add):
+                self.assertEqual(self._read(f"{metadata_text}{line_to_add}\n"), expected_eos)
 
     def test_stops_when_the_stored_equation_of_state_cannot_be_used(
         self,
@@ -149,7 +166,6 @@ class TestPressureSource(unittest.TestCase):
         *,
         snapshot: load_snapshot.QuokkaSnapshot,
         expected_sarray_3d: numpy.ndarray,
-        given_eos: equation_of_state.EquationOfState | None = None,
     ) -> None:
         """Compare the pressure, and the plasma beta built on it, from every way of reading a snapshot."""
         b_sq_sarray_3d = sum(create_sarray_lookup()[f"{_axis}-BField"]**2 for _axis in ("x", "y", "z"))
@@ -157,10 +173,7 @@ class TestPressureSource(unittest.TestCase):
             ("pressure", expected_sarray_3d),
             ("plasma_beta", 2.0 * expected_sarray_3d / b_sq_sarray_3d),
         ):
-            registered_field = field_registry.get_registered_field(
-                field_name=field_name,
-                given_eos=given_eos,
-            )
+            registered_field = field_registry.REGISTERED_FIELD_LOOKUP[field_name]
             with self.subTest(field_name=field_name, path_name="whole domain"):
                 for use_chunked_reader in (False, True):
                     field_3d = registered_field.load(
@@ -194,7 +207,6 @@ class TestPressureSource(unittest.TestCase):
                     full_domain=snapshot.load_3d_uniform_grid_domain(),
                     cell_range=(slice(1, 5), slice(0, NUM_CELLS), slice(0, NUM_CELLS)),
                 ),
-                given_eos=given_eos,
             )
             assert subdomain_fields.pressure_sfield_3d is not None
             numpy.testing.assert_allclose(
@@ -227,19 +239,6 @@ class TestPressureSource(unittest.TestCase):
             expected_sarray_3d=9.0 * sarray_lookup["gasDensity"],
         )
 
-    def test_uses_the_given_value_if_nothing_is_stored(
-        self,
-    ):
-        sarray_lookup = create_sarray_lookup()
-        self._assert_pressure_everywhere(
-            snapshot=self._open_snapshot(
-                metadata_text="{}",
-                sarray_lookup=sarray_lookup,
-            ),
-            expected_sarray_3d=0.4 * compute_expected_internal_energy(sarray_lookup),
-            given_eos=equation_of_state.EquationOfState(gamma=1.4),
-        )
-
     def test_prefers_the_pressure_that_quokka_stored(
         self,
     ):
@@ -254,18 +253,6 @@ class TestPressureSource(unittest.TestCase):
             expected_sarray_3d=gas_pressure,
         )
 
-    def test_warns_if_the_given_value_is_not_used(
-        self,
-    ):
-        sarray_lookup = create_sarray_lookup()
-        snapshot = self._open_snapshot(
-            metadata_text="{}",
-            sarray_lookup={**sarray_lookup, "gas_pressure": sarray_lookup["gasDensity"]},
-        )
-        with unittest.mock.patch.object(manage_log, "log_outcome") as mock_log_outcome:
-            _ = snapshot.compute_pressure_sfield(given_eos=equation_of_state.EquationOfState(gamma=1.4))
-        self.assertIn("gamma=1.4 was not used", mock_log_outcome.call_args.args[0])
-
     def test_stops_if_nothing_is_known(
         self,
     ):
@@ -275,7 +262,7 @@ class TestPressureSource(unittest.TestCase):
         )
         for field_name in ("pressure", "plasma_beta"):
             with self.subTest(field_name=field_name):
-                with self.assertRaisesRegex(ValueError, "rest on a guess.*--adiabatic-index"):
+                with self.assertRaisesRegex(ValueError, "rest on a guess"):
                     _ = field_registry.REGISTERED_FIELD_LOOKUP[field_name].load(quokka_snapshot=snapshot)
 
     def test_fields_without_a_pressure_do_not_need_it(
@@ -295,140 +282,18 @@ class TestPressureSource(unittest.TestCase):
         )
         self.assertIsNone(subdomain_fields.pressure_sfield_3d)
 
-    def test_stops_if_the_given_value_disagrees_with_the_stored_one(
-        self,
-    ):
-        sarray_lookup = create_sarray_lookup()
-        for extra_lookup in ({}, {"gas_pressure": sarray_lookup["gasDensity"]}):
-            snapshot = self._open_snapshot(
-                metadata_text=IDEAL_TEXT,
-                sarray_lookup={**sarray_lookup, **extra_lookup},
-            )
-            for given_eos in (
-                equation_of_state.EquationOfState(gamma=5.0 / 3.0),
-                equation_of_state.EquationOfState(
-                    gamma=1.0,
-                    cs_isothermal=1.0,
-                ),
-            ):
-                with self.subTest(given_eos=given_eos, stores_pressure=len(extra_lookup) > 0):
-                    with self.assertRaisesRegex(ValueError, f"is gamma=2.0, but {given_eos.description} was given"):
-                        _ = snapshot.compute_pressure_sfield(given_eos=given_eos)
-
-    def test_warns_that_the_stored_value_replaces_a_rounded_one(
-        self,
-    ):
-        sarray_lookup = create_sarray_lookup()
-        snapshot = self._open_snapshot(
-            metadata_text="eos: {backend: ideal, gamma: 1.6666666666666667}",
-            sarray_lookup=sarray_lookup,
-        )
-        expected_sarray_3d = (5.0 / 3.0 - 1.0) * compute_expected_internal_energy(sarray_lookup)
-        for gamma, num_warnings in ((5.0 / 3.0, 0), (1.667, 1)):
-            with self.subTest(gamma=gamma):
-                with unittest.mock.patch.object(manage_log, "log_outcome") as mock_log_outcome:
-                    pressure_sfield_3d = snapshot.compute_pressure_sfield(
-                        given_eos=equation_of_state.EquationOfState(gamma=gamma),
-                    )
-                numpy.testing.assert_allclose(pressure_sfield_3d.fdata.farray, expected_sarray_3d, rtol=1e-12)
-                self.assertEqual(mock_log_outcome.call_count, num_warnings)
-                if num_warnings > 0:
-                    self.assertIn("gamma=1.667 was given", mock_log_outcome.call_args.args[0])
-
-    def test_says_to_drop_a_given_value_if_a_multigamma_run_stored_the_pressure(
-        self,
-    ):
-        sarray_lookup = create_sarray_lookup()
-        snapshot = self._open_snapshot(
-            metadata_text="eos: {backend: multigamma}",
-            sarray_lookup={**sarray_lookup, "gas_pressure": sarray_lookup["gasDensity"]},
-        )
-        with self.assertRaisesRegex(ValueError, "drop the given value to use that.*multigamma"):
-            _ = snapshot.compute_pressure_sfield(given_eos=equation_of_state.EquationOfState(gamma=1.4))
-
-
-class TestGivenOnTheCommandLine(unittest.TestCase):
-
-    def _parse(
-        self,
-        *user_args: str,
-    ) -> equation_of_state.EquationOfState | None:
-        parser = argparse.ArgumentParser(parents=[cli.base_parser()])
-        return cli.parse_given_eos(user_args=parser.parse_args(user_args))
-
-    def test_parses_numbers_and_fractions(
-        self,
-    ):
-        self.assertIsNone(self._parse())
-        self.assertEqual(self._parse("--adiabatic-index", "5/3"), equation_of_state.EquationOfState(gamma=5.0 / 3.0))
-        self.assertEqual(self._parse("--adiabatic-index", "1.4"), equation_of_state.EquationOfState(gamma=1.4))
-        self.assertEqual(
-            self._parse("--isothermal-sound-speed", "2.5"),
-            equation_of_state.EquationOfState(
-                gamma=1.0,
-                cs_isothermal=2.5,
-            ),
-        )
-
-    def test_an_adiabatic_index_of_one_asks_for_the_sound_speed(
-        self,
-    ):
-        with self.assertRaisesRegex(ValueError, "--isothermal-sound-speed"):
-            _ = self._parse("--adiabatic-index", "1")
-
-    def test_rejects_a_value_that_no_field_uses(
-        self,
-    ):
-        given_eos = equation_of_state.EquationOfState(gamma=1.4)
-        field_registry.validate_given_eos_is_needed(
-            field_names=["density", "pressure"],
-            given_eos=given_eos,
-        )
-        with self.assertRaisesRegex(ValueError, "do not depend on the equation of state"):
-            field_registry.validate_given_eos_is_needed(
-                field_names=["density"],
-                given_eos=given_eos,
-            )
-
 
 class TestEOSTag(unittest.TestCase):
 
-    def test_saved_results_are_named_after_the_equation_of_state(
+    def test_only_results_that_rest_on_the_equation_of_state_are_tagged(
         self,
     ):
-        for field_name, given_eos, expected_tag in (
-            ("density", None, ""),
-            ("density", equation_of_state.EquationOfState(gamma=1.4), ""),
-            ("pressure", None, "-eos=snapshot"),
-            ("plasma_beta", equation_of_state.EquationOfState(gamma=1.4), "-gamma=1.4"),
-            (
-                "pressure",
-                equation_of_state.EquationOfState(
-                    gamma=1.0,
-                    cs_isothermal=2.0,
-                ),
-                "-cs_isothermal=2.0",
-            ),
-        ):
-            with self.subTest(field_name=field_name, given_eos=given_eos):
-                registered_field = field_registry.get_registered_field(
-                    field_name=field_name,
-                    given_eos=given_eos,
-                )
-                self.assertEqual(registered_field.eos_tag, expected_tag)
-
-    def test_every_field_that_takes_an_equation_of_state_is_marked(
-        self,
-    ):
-        for registered_field in field_registry.REGISTERED_FIELD_LOOKUP.values():
-            for loader_fn in (
-                registered_field.field_loader_fn,
-                registered_field.amr_leaf_loader_fn,
-                registered_field.native_slice_loader_fn,
-            ):
-                if loader_fn is not None:
-                    with self.subTest(field_name=registered_field.name, loader_name=loader_fn.__name__):
-                        self.assertEqual("given_eos" in loader_fn.__annotations__, registered_field.needs_eos)
+        tagged_field_names = {
+            registered_field.name for registered_field in field_registry.REGISTERED_FIELD_LOOKUP.values()
+            if registered_field.eos_tag == "-eos=snapshot"
+        }
+        self.assertEqual(tagged_field_names, {"pressure", "plasma_beta"})
+        self.assertEqual(field_registry.REGISTERED_FIELD_LOOKUP["density"].eos_tag, "")
 
 
 ##

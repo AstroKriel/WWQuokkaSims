@@ -40,11 +40,18 @@ The pressure depends on the equation of state that the simulation was run with, 
 
 1. `gas_pressure`, which Quokka stores if it is listed in `derived_vars` of the param TOML file.
 2. The `eos` block of the snapshot's `metadata.yaml`, which Quokka stores since [quokka#2443](https://github.com/quokka-astro/quokka/pull/2443) (December 2026). An isothermal gas uses `density * cs_isothermal^2`.
-3. The value you give, for older snapshots: `--adiabatic-index 5/3` or `--isothermal-sound-speed 1.0` on the command line, or `given_eos=EquationOfState(gamma=5.0 / 3.0)` in Python.
 
-Anything else stops with an error, including a given value that disagrees with the stored one. If they agree up to rounding (0.1%), the stored one is used, with a warning.
+Without either, it stops with an error. The equation of state is only ever read from the snapshot, so for a snapshot that does not store one, add the values that the simulation was run with to its `metadata.yaml`. Every snapshot has its own file, so for a whole run:
 
-> **Note:** after a restart, Quokka can store the equation of state of the build that wrote the checkpoint ([quokka#2517](https://github.com/quokka-astro/quokka/issues/2517)). This only matters if it was changed between the two builds; `gas_pressure` is not affected. If you correct `metadata.yaml`, rerun with `--overwrite`, since saved results are not checked against it.
+```bash
+for snapshot_dir in <path/to/run>/plt*/; do
+    echo 'eos: {backend: ideal, gamma: 1.4}' >> "${snapshot_dir}metadata.yaml"
+done
+```
+
+For an isothermal gas, add `eos: {backend: ideal, gamma: 1, cs_isothermal: <sound speed>}` instead.
+
+> **Note:** after a restart, Quokka can store the equation of state of the build that wrote the checkpoint ([quokka#2517](https://github.com/quokka-astro/quokka/issues/2517)). This only matters if it was changed between the two builds; `gas_pressure` is not affected. If so, correct `metadata.yaml`, and rerun with `--overwrite`, since saved results are not checked against it.
 
 ## License
 

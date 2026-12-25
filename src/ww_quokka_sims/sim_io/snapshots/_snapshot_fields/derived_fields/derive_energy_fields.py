@@ -23,7 +23,7 @@ from jormi.ww_validation import validate_types
 ## the package fully resolved while it is still mid-import -- a real circular dependency
 from ..fields_protocol import FieldsProtocol
 from ..read_fields import HelmholtzKineticEnergy
-from ... import ensure_inputs, equation_of_state, field_labels
+from ... import ensure_inputs, field_labels
 from ..._snapshot_readers import read_fields
 from ..._snapshot_readers.native_resolution import native_slice, native_values
 
@@ -436,7 +436,6 @@ class _DeriveEnergyFields:
     def compute_pressure_sfield(
         self: FieldsProtocol,
         *,
-        given_eos: equation_of_state.EquationOfState | None = None,
         magnetic_energy_sfield_3d: field_models.ScalarField_3D | None = None,
         amr_level: int = 0,
         use_chunked_reader: bool = False,
@@ -445,13 +444,12 @@ class _DeriveEnergyFields:
         Compute thermal pressure: `p = (gamma - 1) * e_int`, or `p = rho * cs^2` for an isothermal gas.
 
         Uses, in order: the pressure that Quokka stored, which requires `derived_vars = "gas_pressure"` in the
-        param TOML file; the equation of state that Quokka stored; `given_eos`, for older snapshots that store
-        neither. Raises if none of them is there, or if `given_eos` disagrees with the stored one.
+        param TOML file; the equation of state that Quokka stored. Raises if neither is there.
 
         `magnetic_energy_sfield_3d` lets a caller that already computed `e_mag` pass it in,
         instead of paying for `|vec(b)|^2` a second time. See `_load_3d_sarray` for `use_chunked_reader`.
         """
-        eos = self._resolve_eos_for_pressure(given_eos=given_eos)
+        eos = self._resolve_eos_for_pressure()
         if eos is None:
             return self.load_3d_sfield(
                 field_key=self._get_sfield_key(field_name="gas_pressure"),
@@ -501,17 +499,16 @@ class _DeriveEnergyFields:
     def load_3d_pressure_amr_leaves(
         self: FieldsProtocol,
         *,
-        given_eos: equation_of_state.EquationOfState | None = None,
         magnetic_energy_leaves: read_fields.AMRLeaves | None = None,
     ) -> read_fields.AMRLeaves:
         """
         Load thermal pressure at every leaf cell across the full AMR hierarchy. See `compute_pressure_sfield` for
-        where it comes from, and for `given_eos`.
+        where it comes from.
 
         `magnetic_energy_leaves` lets a caller that already computed `e_mag` pass it in,
         instead of paying for `|vec(b)|^2` a second time.
         """
-        eos = self._resolve_eos_for_pressure(given_eos=given_eos)
+        eos = self._resolve_eos_for_pressure()
         if eos is None:
             return self.load_amr_leaves(field_key=self._get_sfield_key(field_name="gas_pressure"))
         elif eos.cs_isothermal is not None:
@@ -543,19 +540,18 @@ class _DeriveEnergyFields:
     def load_3d_pressure_native_slice(
         self: FieldsProtocol,
         *,
-        given_eos: equation_of_state.EquationOfState | None = None,
         axis_to_slice: cartesian_axes.CartesianAxis_3D,
         slice_coordinate: float,
         magnetic_energy_native_slice: tuple[numpy.ndarray, numpy.ndarray] | None = None,
     ) -> tuple[numpy.ndarray, numpy.ndarray]:
         """
         Load thermal pressure, and its per-pixel native `dx`, on a genuine AMR-native slice. See
-        `compute_pressure_sfield` for where it comes from, and for `given_eos`.
+        `compute_pressure_sfield` for where it comes from.
 
         `magnetic_energy_native_slice` lets a caller that already computed `e_mag` pass it in,
         instead of paying for `|vec(b)|^2` a second time.
         """
-        eos = self._resolve_eos_for_pressure(given_eos=given_eos)
+        eos = self._resolve_eos_for_pressure()
         if eos is None:
             return self.load_native_slice_sarray(
                 field_key=self._get_sfield_key(field_name="gas_pressure"),

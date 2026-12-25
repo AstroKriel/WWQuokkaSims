@@ -21,7 +21,7 @@ from jormi.ww_validation import validate_types
 
 ## local
 from .fields_protocol import FieldsProtocol
-from .. import ensure_inputs, equation_of_state, field_labels
+from .. import ensure_inputs, field_labels
 
 ##
 ## === DATA STRUCTURES
@@ -82,7 +82,6 @@ class _LoadSubdomainFields:
         *,
         subdomain_3d: domain_models.Subdomain_3D,
         include_pressure: bool = True,
-        given_eos: equation_of_state.EquationOfState | None = None,
         dtype: type[numpy.float64] | type[numpy.float32] = numpy.float64,
     ) -> SubdomainFields:
         """
@@ -98,10 +97,7 @@ class _LoadSubdomainFields:
             Which cells to load, cut out of the domain that `load_3d_uniform_grid_domain` returns.
 
         - `include_pressure`:
-            Whether to load the pressure as well.
-
-        - `given_eos`:
-            Equation of state for snapshots that do not store one; see `compute_pressure_sfield`.
+            Whether to load the pressure as well; see `compute_pressure_sfield` for where it comes from.
 
         - `dtype`:
             Precision that the fields are stored in; every quantity is derived in double precision first.
@@ -130,7 +126,7 @@ class _LoadSubdomainFields:
             b_varray_3d = numpy.empty((3, *sarray_shape), dtype=dtype)
         eos = None
         if include_pressure:
-            eos = self._resolve_eos_for_pressure(given_eos=given_eos)
+            eos = self._resolve_eos_for_pressure()
             if eos is None:
                 field_keys.append(self._get_sfield_key(field_name="gas_pressure"))
             elif not eos.is_isothermal:

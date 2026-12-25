@@ -19,13 +19,10 @@ import yaml
 
 METADATA_FILE_NAME = "metadata.yaml"
 
-## a value typed on the command line is rounded, eg. 1.667 for 5/3
-_AGREEMENT_TOLERANCE = 1e-3
-
-_HOW_TO_GIVE_EOS = (
-    "Give the adiabatic index (`--adiabatic-index`) or, for an isothermal run, the sound speed"
-    " (`--isothermal-sound-speed`) that the simulation was run with; in Python, pass"
-    " `given_eos=EquationOfState(...)`."
+_WHAT_TO_ADD = (
+    "add this line to the end of that file, with the values that the simulation was run with:"
+    " `eos: {backend: ideal, gamma: <adiabatic index>}`; or, for an isothermal gas:"
+    " `eos: {backend: ideal, gamma: 1, cs_isothermal: <sound speed>}`."
 )
 
 ##
@@ -67,37 +64,6 @@ class EquationOfState:
         self,
     ) -> bool:
         return self.gamma == 1.0
-
-    @property
-    def description(
-        self,
-    ) -> str:
-        """The setting that defines the gas, eg. `gamma=1.4`; used in messages and output file names."""
-        if self.is_isothermal:
-            return f"cs_isothermal={self.cs_isothermal}"
-        else:
-            return f"gamma={self.gamma}"
-
-    def agrees_with(
-        self,
-        *,
-        other_eos: "EquationOfState",
-    ) -> bool:
-        """Return `True` iff both describe the same gas, up to the rounding of a typed value."""
-        if self.is_isothermal != other_eos.is_isothermal:
-            return False
-        elif (self.cs_isothermal is not None) and (other_eos.cs_isothermal is not None):
-            return math.isclose(
-                self.cs_isothermal,
-                other_eos.cs_isothermal,
-                rel_tol=_AGREEMENT_TOLERANCE,
-            )
-        else:
-            return math.isclose(
-                self.gamma,
-                other_eos.gamma,
-                rel_tol=_AGREEMENT_TOLERANCE,
-            )
 
 
 ##
@@ -152,71 +118,31 @@ def _parse_eos_block(
 def read_stored_eos(
     *,
     snapshot_dir: pathlib.Path,
-) -> EquationOfState | None:
+) -> EquationOfState:
     """
-    Return the equation of state that Quokka stored with the snapshot, or `None` if it stored none.
+    Return the equation of state that Quokka stored with the snapshot.
 
-    Quokka writes it since https://github.com/quokka-astro/quokka/pull/2443 (December 2026). Raises if it is stored,
-    but does not say how to compute the pressure.
+    Quokka writes it since https://github.com/quokka-astro/quokka/pull/2443 (December 2026). Raises if it is not
+    stored, or does not say how to compute the pressure.
     """
     metadata_path = snapshot_dir / METADATA_FILE_NAME
-    if not metadata_path.exists():
-        return None
+    if metadata_path.exists():
+        metadata_text = metadata_path.read_text()
+    else:
+        metadata_text = ""
     try:
-        metadata = yaml.safe_load(metadata_path.read_text())
+        metadata = yaml.safe_load(metadata_text)
     except yaml.YAMLError as error:
         raise ValueError(f"cannot read {metadata_path}: {' '.join(str(error).split())}") from error
     if (not isinstance(metadata, dict)) or ("eos" not in metadata):
-        return None
+        raise ValueError(
+            f"cannot compute the pressure for {snapshot_dir}: it stores neither `gas_pressure` nor, in {metadata_path},"
+            f" the equation of state, so any pressure would rest on a guess. To store it, {_WHAT_TO_ADD}",
+        )
     try:
         return _parse_eos_block(metadata["eos"])
     except (TypeError, ValueError) as error:
         raise ValueError(f"cannot use the equation of state stored in {metadata_path}: {error}") from error
-
-
-##
-## === RESOLVE
-##
-
-
-def ensure_eos_agree(
-    *,
-    stored_eos: EquationOfState | None,
-    given_eos: EquationOfState | None,
-    snapshot_dir: pathlib.Path,
-) -> None:
-    """Raise if the user gave another equation of state than the one stored; one of the two must be wrong."""
-    if (stored_eos is None) or (given_eos is None):
-        return
-    if not stored_eos.agrees_with(other_eos=given_eos):
-        raise ValueError(
-            f"the equation of state stored in {snapshot_dir / METADATA_FILE_NAME} is {stored_eos.description}, but"
-            f" {given_eos.description} was given. Drop yours to use the stored one. If the stored one is wrong,"
-            " eg. because the run was restarted with another equation of state, correct that file.",
-        )
-
-
-def resolve_eos(
-    *,
-    stored_eos: EquationOfState | None,
-    given_eos: EquationOfState | None,
-    snapshot_dir: pathlib.Path,
-) -> EquationOfState:
-    """Return the stored equation of state, or the given one if none was stored; raise if there is neither."""
-    ensure_eos_agree(
-        stored_eos=stored_eos,
-        given_eos=given_eos,
-        snapshot_dir=snapshot_dir,
-    )
-    if stored_eos is not None:
-        return stored_eos
-    elif given_eos is not None:
-        return given_eos
-    else:
-        raise ValueError(
-            f"cannot compute the pressure for {snapshot_dir}: it stores neither `gas_pressure` nor the equation of"
-            f" state, so any pressure would rest on a guess. {_HOW_TO_GIVE_EOS}",
-        )
 
 
 ## } MODULE

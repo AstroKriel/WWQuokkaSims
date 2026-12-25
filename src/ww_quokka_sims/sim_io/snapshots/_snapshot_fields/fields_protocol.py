@@ -64,8 +64,6 @@ class FieldsProtocol(typing.Protocol):
 
     def _resolve_eos_for_pressure(
         self,
-        *,
-        given_eos: equation_of_state.EquationOfState | None,
     ) -> equation_of_state.EquationOfState | None:
         ...
 
@@ -422,7 +420,6 @@ class FieldsProtocol(typing.Protocol):
     def compute_pressure_sfield(
         self,
         *,
-        given_eos: equation_of_state.EquationOfState | None = None,
         magnetic_energy_sfield_3d: field_models.ScalarField_3D | None = None,
         amr_level: int = 0,
         use_chunked_reader: bool = False,
@@ -432,7 +429,6 @@ class FieldsProtocol(typing.Protocol):
     def load_3d_pressure_amr_leaves(
         self,
         *,
-        given_eos: equation_of_state.EquationOfState | None = None,
         magnetic_energy_leaves: AMRLeaves | None = None,
     ) -> AMRLeaves:
         ...
@@ -440,7 +436,6 @@ class FieldsProtocol(typing.Protocol):
     def load_3d_pressure_native_slice(
         self,
         *,
-        given_eos: equation_of_state.EquationOfState | None = None,
         axis_to_slice: cartesian_axes.CartesianAxis_3D,
         slice_coordinate: float,
         magnetic_energy_native_slice: tuple[numpy.ndarray, numpy.ndarray] | None = None,

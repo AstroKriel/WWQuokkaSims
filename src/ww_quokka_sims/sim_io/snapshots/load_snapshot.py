@@ -253,48 +253,17 @@ class QuokkaSnapshot(
 
     def _resolve_eos_for_pressure(
         self,
-        *,
-        given_eos: equation_of_state.EquationOfState | None,
     ) -> equation_of_state.EquationOfState | None:
         """
-        Return the equation of state to compute the pressure with, or `None` if the snapshot stores the pressure.
+        Return the stored equation of state to compute the pressure with, or `None` if the pressure itself is stored.
 
-        Raises if `given_eos` disagrees with the stored one, or if neither exists. See `equation_of_state`.
+        Raises if the snapshot stores neither. See `equation_of_state`.
         """
         gas_pressure_key = self._resolve_sfield_key(field_name="gas_pressure")
         if self.is_field_key_available(field_key=gas_pressure_key):
-            if given_eos is not None:
-                try:
-                    equation_of_state.ensure_eos_agree(
-                        stored_eos=equation_of_state.read_stored_eos(snapshot_dir=self.snapshot_dir),
-                        given_eos=given_eos,
-                        snapshot_dir=self.snapshot_dir,
-                    )
-                except ValueError as error:
-                    raise ValueError(
-                        f"{given_eos.description} was given, but does not match {self.snapshot_dir}. The snapshot"
-                        " stores the pressure itself, as `gas_pressure`, so drop the given value to use that."
-                        f" Reason: {error}",
-                    ) from error
-                manage_log.log_outcome(
-                    f"{given_eos.description} was not used for {self.snapshot_dir}, because the snapshot stores"
-                    " the pressure itself, as `gas_pressure`.",
-                    status=manage_log.OutcomeStatus.WARNING,
-                )
             return None
         else:
-            resolved_eos = equation_of_state.resolve_eos(
-                stored_eos=equation_of_state.read_stored_eos(snapshot_dir=self.snapshot_dir),
-                given_eos=given_eos,
-                snapshot_dir=self.snapshot_dir,
-            )
-            if (given_eos is not None) and (given_eos != resolved_eos):
-                manage_log.log_outcome(
-                    f"{given_eos.description} was given for {self.snapshot_dir}, but the stored"
-                    f" {resolved_eos.description} was used; they agree up to rounding.",
-                    status=manage_log.OutcomeStatus.WARNING,
-                )
-            return resolved_eos
+            return equation_of_state.read_stored_eos(snapshot_dir=self.snapshot_dir)
 
     ##
     ## --- RESOLVE FIELD

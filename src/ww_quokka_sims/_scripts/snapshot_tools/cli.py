@@ -7,7 +7,6 @@
 ## stdlib
 import argparse
 import dataclasses
-import fractions
 import pathlib
 
 ## personal
@@ -17,48 +16,13 @@ from jormi.ww_io import manage_io
 from jormi.ww_validation import validate_types
 
 ## local
-from ww_quokka_sims.sim_io.snapshots import equation_of_state, field_registry, find_snapshots
+from ww_quokka_sims.sim_io.snapshots import field_registry, find_snapshots
 
 ##
 ## === CONSTANTS
 ##
 
 AXIS_LABELS_TEXT = ww_lists.format_list_as_string(elems=list(cartesian_axes.VALID_3D_AXIS_LABELS))
-
-##
-## === EQUATION OF STATE
-##
-
-
-def _parse_adiabatic_index(
-    text: str,
-) -> float:
-    """Parse a number or a fraction, eg. `1.4` or `5/3`."""
-    try:
-        return float(fractions.Fraction(text))
-    except (ValueError, ZeroDivisionError) as error:
-        raise argparse.ArgumentTypeError(f"expected a number or a fraction such as 5/3, got {text!r}.") from error
-
-
-def parse_given_eos(
-    *,
-    user_args: argparse.Namespace,
-) -> equation_of_state.EquationOfState | None:
-    """Return the equation of state given by `--adiabatic-index`/`--isothermal-sound-speed`; `None` if neither was."""
-    if user_args.isothermal_sound_speed is not None:
-        return equation_of_state.EquationOfState(
-            gamma=1.0,
-            cs_isothermal=user_args.isothermal_sound_speed,
-        )
-    elif user_args.adiabatic_index == 1.0:
-        raise ValueError(
-            "an adiabatic index of 1 means that the gas is isothermal; pass `--isothermal-sound-speed` instead.",
-        )
-    elif user_args.adiabatic_index is not None:
-        return equation_of_state.EquationOfState(gamma=user_args.adiabatic_index)
-    else:
-        return None
-
 
 ##
 ## === ARG GROUPS
@@ -156,7 +120,7 @@ class DiagnosticOutputArgs(DataOutputArgs):
     kw_only=True,
 )
 class FieldArgs:
-    """Bound from `--fields`/`--amr-level` and the equation of state options; the raw, pre-lookup field request.
+    """Bound from `--fields`/`--amr-level`; the raw, pre-lookup field request.
 
     Each field name is resolved separately, downstream, into its own script-local
     `ResolvedFieldArgs` (via `field_registry.REGISTERED_FIELD_LOOKUP`).
@@ -167,7 +131,6 @@ class FieldArgs:
     use_chunked_reader: bool = False
     use_amr_leaves: bool = False
     use_native_slice: bool = False
-    given_eos: equation_of_state.EquationOfState | None = None
 
     @classmethod
     def from_user_args(
@@ -181,7 +144,6 @@ class FieldArgs:
             use_chunked_reader=getattr(user_args, "use_chunked_reader", False),
             use_amr_leaves=getattr(user_args, "use_amr_leaves", False),
             use_native_slice=getattr(user_args, "use_native_slice", False),
-            given_eos=parse_given_eos(user_args=user_args),
         )
 
 
@@ -215,7 +177,6 @@ class FieldCompArgs(FieldArgs):
             use_chunked_reader=getattr(user_args, "use_chunked_reader", False),
             use_amr_leaves=getattr(user_args, "use_amr_leaves", False),
             use_native_slice=getattr(user_args, "use_native_slice", False),
-            given_eos=parse_given_eos(user_args=user_args),
             comps=user_args.comps,
         )
 
@@ -246,7 +207,6 @@ class FieldCompAxesArgs(FieldCompArgs):
             fields=user_args.fields,
             amr_level=user_args.amr_level,
             use_native_slice=getattr(user_args, "use_native_slice", False),
-            given_eos=parse_given_eos(user_args=user_args),
             comps=user_args.comps,
             axes=user_args.axes,
         )
@@ -458,22 +418,6 @@ def base_parser(
             nargs="+",
             default=None,
             help=f"Fields to plot; options: {field_list}",
-        )
-        eos_group = parser.add_mutually_exclusive_group()
-        eos_group.add_argument(
-            "--adiabatic-index",
-            type=_parse_adiabatic_index,
-            default=None,
-            help=(
-                "Adiabatic index that the simulation was run with, eg. 1.4 or 5/3. Only needed for `pressure` and"
-                " `plasma_beta` of older snapshots, which do not store it; stops if it disagrees with a stored one."
-            ),
-        )
-        eos_group.add_argument(
-            "--isothermal-sound-speed",
-            type=float,
-            default=None,
-            help="Like --adiabatic-index, but for an isothermal simulation; in code units.",
         )
     ## optional vector field component argument
     if allow_vfields:

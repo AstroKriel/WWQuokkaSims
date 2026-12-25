@@ -20,7 +20,7 @@ from jormi.ww_fields.uniform_grid.fields_3d import (
 ## re-exports this file's own contents, so `from .. import fields_protocol` would need
 ## the package fully resolved while it is still mid-import -- a real circular dependency
 from ..fields_protocol import FieldsProtocol
-from ... import ensure_inputs, equation_of_state, field_labels
+from ... import ensure_inputs, field_labels
 from ..._snapshot_readers import read_fields
 from ..._snapshot_readers.native_resolution import native_slice, native_values
 from ..._snapshot_readers.uniform_resolution import expanded_boxes
@@ -290,12 +290,11 @@ class _DeriveMagneticFields:
     def compute_plasma_beta_sfield(
         self: FieldsProtocol,
         *,
-        given_eos: equation_of_state.EquationOfState | None = None,
         amr_level: int = 0,
         use_chunked_reader: bool = False,
     ) -> field_models.ScalarField_3D:
-        """Compute plasma beta: `beta = 2 p / |vec(b)|^2`. See `compute_pressure_sfield` for `given_eos`, and
-        `_load_3d_sarray` for `use_chunked_reader`."""
+        """Compute plasma beta: `beta = 2 p / |vec(b)|^2`. See `compute_pressure_sfield` for
+        where the pressure comes from, and `_load_3d_sarray` for `use_chunked_reader`."""
         energy_prefactor = 0.5
         e_mag_sfield_3d = self.compute_magnetic_energy_sfield(
             energy_prefactor=energy_prefactor,
@@ -303,7 +302,6 @@ class _DeriveMagneticFields:
             use_chunked_reader=use_chunked_reader,
         )
         pressure_sfield_3d = self.compute_pressure_sfield(
-            given_eos=given_eos,
             magnetic_energy_sfield_3d=e_mag_sfield_3d,
             amr_level=amr_level,
             use_chunked_reader=use_chunked_reader,
@@ -347,15 +345,12 @@ class _DeriveMagneticFields:
 
     def load_3d_plasma_beta_amr_leaves(
         self: FieldsProtocol,
-        *,
-        given_eos: equation_of_state.EquationOfState | None = None,
     ) -> read_fields.AMRLeaves:
         """Load plasma beta `beta = 2 p / |vec(b)|^2` at every leaf cell across the full AMR
         hierarchy."""
         energy_prefactor = 0.5
         magnetic_energy_leaves = self.load_3d_magnetic_energy_amr_leaves(energy_prefactor=energy_prefactor)
         pressure_leaves = self.load_3d_pressure_amr_leaves(
-            given_eos=given_eos,
             magnetic_energy_leaves=magnetic_energy_leaves,
         )
         native_values.ensure_consistent_leaf_ordering(
@@ -391,7 +386,6 @@ class _DeriveMagneticFields:
     def load_3d_plasma_beta_native_slice(
         self: FieldsProtocol,
         *,
-        given_eos: equation_of_state.EquationOfState | None = None,
         axis_to_slice: cartesian_axes.CartesianAxis_3D,
         slice_coordinate: float,
     ) -> tuple[numpy.ndarray, numpy.ndarray]:
@@ -404,7 +398,6 @@ class _DeriveMagneticFields:
             slice_coordinate=slice_coordinate,
         )
         pressure_sarray_2d, pressure_cell_width_2d = self.load_3d_pressure_native_slice(
-            given_eos=given_eos,
             axis_to_slice=axis_to_slice,
             slice_coordinate=slice_coordinate,
             magnetic_energy_native_slice=(magnetic_energy_sarray_2d, magnetic_energy_cell_width_2d),

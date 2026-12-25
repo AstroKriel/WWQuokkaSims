@@ -45,11 +45,6 @@ class DiagnosticPipeline:
             )
         self.snapshot_args = snapshot_args
         self.fields_to_plot = validate_types.as_tuple(param=field_comp_axes_args.fields)
-        self.given_eos = field_comp_axes_args.given_eos
-        field_registry.validate_given_eos_is_needed(
-            field_names=self.fields_to_plot,
-            given_eos=self.given_eos,
-        )
         self.comps_to_plot = cli.parse_axes(axes=field_comp_axes_args.comps)
         self.axes_to_slice = cli.parse_axes(axes=field_comp_axes_args.axes)
         self.amr_level = field_comp_axes_args.amr_level
@@ -90,7 +85,6 @@ class DiagnosticPipeline:
                 apply_log10_plot=self.apply_log10_plot,
                 amr_level=self.amr_level,
                 use_native_slice=self.use_native_slice,
-                given_eos=self.given_eos,
                 num_workers=self.num_workers,
             )
         else:
@@ -110,7 +104,6 @@ class DiagnosticPipeline:
                 apply_log10_plot=self.apply_log10_plot,
                 amr_level=self.amr_level,
                 use_native_slice=self.use_native_slice,
-                given_eos=self.given_eos,
             )
 
     def run(
@@ -197,7 +190,6 @@ def main():
             fields_to_plot=validate_types.as_tuple(param=user_args.fields),
             apply_log10_plot=user_args.apply_log10_plot,
             amr_level=user_args.amr_level,
-            given_eos=cli.parse_given_eos(user_args=user_args),
         )
 
 
