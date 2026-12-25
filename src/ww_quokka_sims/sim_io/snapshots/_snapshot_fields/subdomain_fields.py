@@ -21,7 +21,7 @@ from jormi.ww_validation import validate_types
 
 ## local
 from .fields_protocol import FieldsProtocol
-from .. import field_labels
+from .. import ensure_inputs, field_labels
 
 ##
 ## === DATA STRUCTURES
@@ -67,19 +67,6 @@ def _ensure_subdomain_of_snapshot(
             "`subdomain_3d` must be cut out of the snapshot's own domain, from `load_3d_uniform_grid_domain()`;"
             f" got {full_domain_3d} instead of {snapshot_domain_3d}.",
         )
-
-
-def _ensure_valid_piece(
-    *,
-    farray: numpy.ndarray,
-    rho_sarray_3d: numpy.ndarray,
-) -> None:
-    """Raise if any stored value is NaN or infinite, or if the density is not positive."""
-    if not numpy.isfinite(farray).all():
-        raise ValueError("the subdomain must hold only finite values; got NaN or infinity in the snapshot.")
-    min_density = float(numpy.min(rho_sarray_3d))
-    if min_density <= 0.0:
-        raise ValueError(f"density must be positive everywhere; got a minimum of {min_density}.")
 
 
 ##
@@ -147,10 +134,35 @@ class _LoadSubdomainFields:
                 subdomain_3d=subdomain_3d,
         ):
             rho_piece_sarray = piece.farray[0]
-            _ensure_valid_piece(
-                farray=piece.farray,
-                rho_sarray_3d=rho_piece_sarray,
+            ensure_inputs.ensure_physical_inputs(
+                farray_lookup={
+                    "density": rho_piece_sarray,
+                    "momentum": piece.farray[1:4],
+                },
+                result_name="velocity",
+                definition="momentum / density",
+                region_name="one piece of the subdomain",
+                snapshot_dir=self.snapshot_dir,
             )
+            if b_varray_3d is not None:
+                ensure_inputs.ensure_physical_inputs(
+                    farray_lookup={
+                        "density": rho_piece_sarray,
+                        "magnetic": piece.farray[4:7],
+                    },
+                    result_name="magnetic",
+                    definition="the stored value",
+                    region_name="one piece of the subdomain",
+                    snapshot_dir=self.snapshot_dir,
+                )
+            if p_sarray_3d is not None:
+                ensure_inputs.ensure_physical_inputs(
+                    farray_lookup={"total_energy": piece.farray[-1]},
+                    result_name="pressure",
+                    definition="(gamma - 1) * (total_energy - kinetic_energy - magnetic_energy)",
+                    region_name="one piece of the subdomain",
+                    snapshot_dir=self.snapshot_dir,
+                )
             v_piece_varray = piece.farray[1:4] / rho_piece_sarray
             rho_sarray_3d[piece.cell_range] = rho_piece_sarray
             v_varray_3d[(slice(None), *piece.cell_range)] = v_piece_varray

@@ -246,7 +246,7 @@ class TestLoadSubdomainFields(unittest.TestCase):
     def test_rejects_bad_stored_values(
         self,
     ):
-        for bad_value, message in ((0.0, "density must be positive"), (numpy.nan, "finite values")):
+        for bad_value, message in ((0.0, "`density` is zero in 1 cell"), (numpy.nan, "`density` is NaN in 1 cell")):
             with self.subTest(bad_value=bad_value):
                 sarray_lookup = create_sarray_lookup(has_b_field=False)
                 sarray_lookup["gasDensity"][1, 2, 3] = bad_value

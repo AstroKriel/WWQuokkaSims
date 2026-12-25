@@ -8,7 +8,6 @@
 import numpy
 
 ## personal
-from jormi.ww_arrays import guard_nonfinite_values
 from jormi.ww_arrays.uniform_grid.farrays_3d import farray_operators
 from jormi.ww_fields import cartesian_axes
 from jormi.ww_fields.uniform_grid.fields_3d import (
@@ -21,7 +20,7 @@ from jormi.ww_fields.uniform_grid.fields_3d import (
 ## re-exports this file's own contents, so `from .. import fields_protocol` would need
 ## the package fully resolved while it is still mid-import -- a real circular dependency
 from ..fields_protocol import FieldsProtocol
-from ... import field_labels
+from ... import ensure_inputs, field_labels
 from ..._snapshot_readers import read_fields
 from ..._snapshot_readers.native_resolution import native_slice, native_values
 from ..._snapshot_readers.uniform_resolution import expanded_boxes
@@ -163,24 +162,14 @@ class _DeriveMHDFields:
             sfield_3d=e_kin_sfield_3d,
             param_name="<E_kin_sfield_3d>",
         )
-        E_kin_has_zeros = guard_nonfinite_values.check_array_has_zero_values(
-            array=E_kin_sarray_3d,
-            param_name="<E_kin_sfield_3d>",
-            raise_error=False,
-        )
-        with guard_nonfinite_values.suppress_divide_and_invalid_warnings():
-            energy_ratio_sarray_3d = E_mag_sarray_3d / E_kin_sarray_3d
-        if not E_kin_has_zeros:
-            guard_nonfinite_values.check_array_has_nonfinite_values(
-                array=energy_ratio_sarray_3d,
-                param_name="<E_ratio_sfield_3d>",
-                raise_error=False,
-            )
-        guard_nonfinite_values.zero_nonfinite_values_inplace(
-            array=energy_ratio_sarray_3d,
-            zero_nan=True,
-            zero_posinf=True,
-            zero_neginf=True,
+        energy_ratio_sarray_3d = ensure_inputs.compute_ratio(
+            numerator_farray=E_mag_sarray_3d,
+            denominator_farray=E_kin_sarray_3d,
+            result_name="energy_ratio",
+            denominator_name="the kinetic energy",
+            zero_is_expected_if="part of the gas starts at rest",
+            region_name="the whole domain",
+            snapshot_dir=self.snapshot_dir,
         )
         uniform_grid_domain_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level)
         return field_models.ScalarField_3D.from_3d_sarray(
@@ -204,24 +193,14 @@ class _DeriveMHDFields:
             reference_leaves=magnetic_energy_leaves,
             other_leaves=kinetic_energy_leaves,
         )
-        kinetic_energy_has_zeros = guard_nonfinite_values.check_array_has_zero_values(
-            array=kinetic_energy_leaves.values,
-            param_name="<E_kin_leaves.values>",
-            raise_error=False,
-        )
-        with guard_nonfinite_values.suppress_divide_and_invalid_warnings():
-            energy_ratio_values = magnetic_energy_leaves.values / kinetic_energy_leaves.values
-        if not kinetic_energy_has_zeros:
-            guard_nonfinite_values.check_array_has_nonfinite_values(
-                array=energy_ratio_values,
-                param_name="<energy_ratio_leaves.values>",
-                raise_error=False,
-            )
-        guard_nonfinite_values.zero_nonfinite_values_inplace(
-            array=energy_ratio_values,
-            zero_nan=True,
-            zero_posinf=True,
-            zero_neginf=True,
+        energy_ratio_values = ensure_inputs.compute_ratio(
+            numerator_farray=magnetic_energy_leaves.values,
+            denominator_farray=kinetic_energy_leaves.values,
+            result_name="energy_ratio",
+            denominator_name="the kinetic energy",
+            zero_is_expected_if="part of the gas starts at rest",
+            region_name="the leaf cells",
+            snapshot_dir=self.snapshot_dir,
         )
         return read_fields.AMRLeaves(
             values=energy_ratio_values,
@@ -251,24 +230,14 @@ class _DeriveMHDFields:
             reference_cell_width_2d=magnetic_energy_cell_width_2d,
             other_cell_width_2d=kinetic_energy_cell_width_2d,
         )
-        kinetic_energy_has_zeros = guard_nonfinite_values.check_array_has_zero_values(
-            array=kinetic_energy_sarray_2d,
-            param_name="<E_kin_sarray_2d>",
-            raise_error=False,
-        )
-        with guard_nonfinite_values.suppress_divide_and_invalid_warnings():
-            energy_ratio_sarray_2d = magnetic_energy_sarray_2d / kinetic_energy_sarray_2d
-        if not kinetic_energy_has_zeros:
-            guard_nonfinite_values.check_array_has_nonfinite_values(
-                array=energy_ratio_sarray_2d,
-                param_name="<energy_ratio_sarray_2d>",
-                raise_error=False,
-            )
-        guard_nonfinite_values.zero_nonfinite_values_inplace(
-            array=energy_ratio_sarray_2d,
-            zero_nan=True,
-            zero_posinf=True,
-            zero_neginf=True,
+        energy_ratio_sarray_2d = ensure_inputs.compute_ratio(
+            numerator_farray=magnetic_energy_sarray_2d,
+            denominator_farray=kinetic_energy_sarray_2d,
+            result_name="energy_ratio",
+            denominator_name="the kinetic energy",
+            zero_is_expected_if="part of the gas starts at rest",
+            region_name="the native slice",
+            snapshot_dir=self.snapshot_dir,
         )
         return energy_ratio_sarray_2d, magnetic_energy_cell_width_2d
 
