@@ -42,7 +42,7 @@ The pressure depends on the equation of state that the simulation was run with, 
 2. The `eos` block of the snapshot's `metadata.yaml`, which Quokka stores since [quokka#2443](https://github.com/quokka-astro/quokka/pull/2443) (December 2026). An isothermal gas uses `density * cs_isothermal^2`.
 3. The value you give, for older snapshots: `--adiabatic-index 5/3` or `--isothermal-sound-speed 1.0` on the command line, or `given_eos=EquationOfState(gamma=5.0 / 3.0)` in Python.
 
-Anything else stops with an error, including a given value that disagrees with the stored one.
+Anything else stops with an error, including a given value that disagrees with the stored one. If they agree up to rounding (0.1%), the stored one is used, with a warning.
 
 > **Note:** after a restart, Quokka can store the equation of state of the build that wrote the checkpoint ([quokka#2517](https://github.com/quokka-astro/quokka/issues/2517)). This only matters if it was changed between the two builds; `gas_pressure` is not affected. If you correct `metadata.yaml`, rerun with `--overwrite`, since saved results are not checked against it.
 

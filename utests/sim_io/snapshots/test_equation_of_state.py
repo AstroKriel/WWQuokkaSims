@@ -315,16 +315,36 @@ class TestPressureSource(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, f"is gamma=2.0, but {given_eos.description} was given"):
                         _ = snapshot.compute_pressure_sfield(given_eos=given_eos)
 
-    def test_accepts_a_rounded_value(
+    def test_warns_that_the_stored_value_replaces_a_rounded_one(
         self,
     ):
-        stored_eos = equation_of_state.EquationOfState(gamma=5.0 / 3.0)
-        resolved_eos = equation_of_state.resolve_eos(
-            stored_eos=stored_eos,
-            given_eos=equation_of_state.EquationOfState(gamma=1.667),
-            snapshot_dir=pathlib.Path("/unused"),
+        sarray_lookup = create_sarray_lookup()
+        snapshot = self._open_snapshot(
+            metadata_text="eos: {backend: ideal, gamma: 1.6666666666666667}",
+            sarray_lookup=sarray_lookup,
         )
-        self.assertEqual(resolved_eos, stored_eos)
+        expected_sarray_3d = (5.0 / 3.0 - 1.0) * compute_expected_internal_energy(sarray_lookup)
+        for gamma, num_warnings in ((5.0 / 3.0, 0), (1.667, 1)):
+            with self.subTest(gamma=gamma):
+                with unittest.mock.patch.object(manage_log, "log_outcome") as mock_log_outcome:
+                    pressure_sfield_3d = snapshot.compute_pressure_sfield(
+                        given_eos=equation_of_state.EquationOfState(gamma=gamma),
+                    )
+                numpy.testing.assert_allclose(pressure_sfield_3d.fdata.farray, expected_sarray_3d, rtol=1e-12)
+                self.assertEqual(mock_log_outcome.call_count, num_warnings)
+                if num_warnings > 0:
+                    self.assertIn("gamma=1.667 was given", mock_log_outcome.call_args.args[0])
+
+    def test_says_to_drop_a_given_value_if_a_multigamma_run_stored_the_pressure(
+        self,
+    ):
+        sarray_lookup = create_sarray_lookup()
+        snapshot = self._open_snapshot(
+            metadata_text="eos: {backend: multigamma}",
+            sarray_lookup={**sarray_lookup, "gas_pressure": sarray_lookup["gasDensity"]},
+        )
+        with self.assertRaisesRegex(ValueError, "drop the given value to use that.*multigamma"):
+            _ = snapshot.compute_pressure_sfield(given_eos=equation_of_state.EquationOfState(gamma=1.4))
 
 
 class TestGivenOnTheCommandLine(unittest.TestCase):

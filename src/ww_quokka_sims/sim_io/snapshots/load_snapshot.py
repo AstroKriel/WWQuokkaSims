@@ -264,11 +264,18 @@ class QuokkaSnapshot(
         gas_pressure_key = self._resolve_sfield_key(field_name="gas_pressure")
         if self.is_field_key_available(field_key=gas_pressure_key):
             if given_eos is not None:
-                equation_of_state.ensure_eos_agree(
-                    stored_eos=equation_of_state.read_stored_eos(snapshot_dir=self.snapshot_dir),
-                    given_eos=given_eos,
-                    snapshot_dir=self.snapshot_dir,
-                )
+                try:
+                    equation_of_state.ensure_eos_agree(
+                        stored_eos=equation_of_state.read_stored_eos(snapshot_dir=self.snapshot_dir),
+                        given_eos=given_eos,
+                        snapshot_dir=self.snapshot_dir,
+                    )
+                except ValueError as error:
+                    raise ValueError(
+                        f"{given_eos.description} was given, but does not match {self.snapshot_dir}. The snapshot"
+                        " stores the pressure itself, as `gas_pressure`, so drop the given value to use that."
+                        f" Reason: {error}",
+                    ) from error
                 manage_log.log_outcome(
                     f"{given_eos.description} was not used for {self.snapshot_dir}, because the snapshot stores"
                     " the pressure itself, as `gas_pressure`.",
@@ -276,11 +283,18 @@ class QuokkaSnapshot(
                 )
             return None
         else:
-            return equation_of_state.resolve_eos(
+            resolved_eos = equation_of_state.resolve_eos(
                 stored_eos=equation_of_state.read_stored_eos(snapshot_dir=self.snapshot_dir),
                 given_eos=given_eos,
                 snapshot_dir=self.snapshot_dir,
             )
+            if (given_eos is not None) and (given_eos != resolved_eos):
+                manage_log.log_outcome(
+                    f"{given_eos.description} was given for {self.snapshot_dir}, but the stored"
+                    f" {resolved_eos.description} was used; they agree up to rounding.",
+                    status=manage_log.OutcomeStatus.WARNING,
+                )
+            return resolved_eos
 
     ##
     ## --- RESOLVE FIELD
