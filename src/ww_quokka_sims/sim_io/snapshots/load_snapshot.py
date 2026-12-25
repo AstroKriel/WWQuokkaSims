@@ -35,7 +35,12 @@ from ._snapshot_readers import amr_boxes
 from ._snapshot_readers.read_fields import AMRLeaves as AMRLeaves  # explicit re-export so pyright treats it as public API
 from ._snapshot_readers.read_fields import FieldKey as FieldKey  # explicit re-export so pyright treats it as public API
 from ._snapshot_readers.native_resolution import native_slice, native_values
-from ._snapshot_readers.uniform_resolution import chunked_domain, expanded_boxes, whole_domain
+from ._snapshot_readers.uniform_resolution import (
+    chunked_domain,
+    expanded_boxes,
+    subdomain_boxes,
+    whole_domain,
+)
 
 ##
 ## === SNAPSHOT OPERATOR CLASS
@@ -48,6 +53,7 @@ class QuokkaSnapshot(
         _snapshot_fields._DeriveEnergyFields,
         _snapshot_fields._DeriveMagneticFields,
         _snapshot_fields._DeriveMHDFields,
+        _snapshot_fields._LoadSubdomainFields,
 ):
     """Interface for loading Quokka snapshots with yt."""
 
@@ -481,6 +487,29 @@ class QuokkaSnapshot(
         )
         self._close_if_needed()
         return sarray_2d, cell_width_2d
+
+    def _iterate_subdomain_pieces(
+        self,
+        *,
+        field_keys: tuple[FieldKey, ...],
+        subdomain_3d: domain_models.Subdomain_3D,
+    ) -> collections_abc.Iterator[subdomain_boxes.SubdomainPiece]:
+        """
+        Yield the part of each amr_level=0 box that lies inside `subdomain_3d`, with `field_keys` stacked
+        along axis 0.
+
+        See `subdomain_boxes.iterate_subdomain_pieces` for details.
+        """
+        self._open_if_needed()
+        assert self._yt_dataset is not None
+        try:
+            yield from subdomain_boxes.iterate_subdomain_pieces(
+                yt_dataset=self._yt_dataset,
+                field_keys=field_keys,
+                subdomain_3d=subdomain_3d,
+            )
+        finally:
+            self._close_if_needed()
 
     def _iterate_expanded_boxes_of_vfield(
         self,

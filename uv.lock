@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.11"
 resolution-markers = [
     "platform_machine == 'arm64' and sys_platform == 'darwin'",
@@ -260,7 +260,7 @@ wheels = [
 [[package]]
 name = "huginn"
 version = "0.1.0"
-source = { git = "https://github.com/AstroKriel/TerminalInterface.git?rev=f0fdfbd84efe207372daf4c6d32b98b4e7a3e9b1#f0fdfbd84efe207372daf4c6d32b98b4e7a3e9b1" }
+source = { git = "https://github.com/AstroKriel/TerminalInterface.git?rev=03b5b1a4bbee4771d985cd5d5de55309b5e18615#03b5b1a4bbee4771d985cd5d5de55309b5e18615" }
 dependencies = [
     { name = "rich" },
 ]
@@ -290,7 +290,7 @@ wheels = [
 [[package]]
 name = "jormi"
 version = "0.1.0"
-source = { git = "https://github.com/AstroKriel/PythonHelpers.git?rev=a8814e0220a8e9b32c2cc431a160666a9a87e53c#a8814e0220a8e9b32c2cc431a160666a9a87e53c" }
+source = { git = "https://github.com/AstroKriel/PythonHelpers.git?rev=14dd61e3dafd5caba3d99af43fccbfa574fba28a#14dd61e3dafd5caba3d99af43fccbfa574fba28a" }
 dependencies = [
     { name = "cmasher" },
     { name = "h5py" },
@@ -967,9 +967,9 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "huginn", git = "https://github.com/AstroKriel/TerminalInterface.git?rev=f0fdfbd84efe207372daf4c6d32b98b4e7a3e9b1" },
+    { name = "huginn", git = "https://github.com/AstroKriel/TerminalInterface.git?rev=03b5b1a4bbee4771d985cd5d5de55309b5e18615" },
     { name = "imageio", specifier = ">=2.37.0" },
-    { name = "jormi", git = "https://github.com/AstroKriel/PythonHelpers.git?rev=a8814e0220a8e9b32c2cc431a160666a9a87e53c" },
+    { name = "jormi", git = "https://github.com/AstroKriel/PythonHelpers.git?rev=14dd61e3dafd5caba3d99af43fccbfa574fba28a" },
     { name = "numpy", specifier = ">=2.3.2" },
     { name = "yt", specifier = ">=4.4.1" },
 ]

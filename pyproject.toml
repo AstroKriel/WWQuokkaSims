@@ -32,8 +32,8 @@ quokka-generate-time-series = "ww_quokka_sims._scripts.snapshot_diagnostics.gene
 quokka-inspect-snapshot = "ww_quokka_sims._scripts.snapshot_diagnostics.inspect_snapshot:main"
 
 [tool.uv.sources]
-huginn = { git = "https://github.com/AstroKriel/TerminalInterface.git", rev = "f0fdfbd84efe207372daf4c6d32b98b4e7a3e9b1" }
-jormi = { git = "https://github.com/AstroKriel/PythonHelpers.git", rev = "a8814e0220a8e9b32c2cc431a160666a9a87e53c" }
+huginn = { git = "https://github.com/AstroKriel/TerminalInterface.git", rev = "03b5b1a4bbee4771d985cd5d5de55309b5e18615" }
+jormi = { git = "https://github.com/AstroKriel/PythonHelpers.git", rev = "14dd61e3dafd5caba3d99af43fccbfa574fba28a" }
 
 [dependency-groups]
 dev = [
