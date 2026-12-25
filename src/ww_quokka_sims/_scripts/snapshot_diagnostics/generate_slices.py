@@ -189,6 +189,7 @@ def main():
             figures_dir=figures_dir,
             fields_to_plot=validate_types.as_tuple(param=user_args.fields),
             apply_log10_plot=user_args.apply_log10_plot,
+            amr_level=user_args.amr_level,
         )
 
 

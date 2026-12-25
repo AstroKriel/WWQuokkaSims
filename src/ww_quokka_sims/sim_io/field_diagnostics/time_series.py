@@ -27,6 +27,7 @@ from jormi.ww_plots import (
 from jormi.ww_validation import validate_arrays, validate_types
 
 ## local
+from ww_quokka_sims.sim_io.field_diagnostics import name_output_files
 from ww_quokka_sims.sim_io.snapshots import field_registry, load_snapshot
 
 ##
@@ -195,7 +196,8 @@ class GenerateTimeSeries:
         snapshot_dir: pathlib.Path,
     ) -> pathlib.Path:
         """Per-snapshot resume-cache path, hidden under `.cache/` so it is never mistaken for real output."""
-        return self.data_dir / ".cache" / "time_series" / self.field_statistic.name / f"{self.registered_field.name}-{snapshot_dir.name}.json"
+        settings_tag = name_output_files.make_settings_tag(amr_level=self.amr_level)
+        return self.data_dir / ".cache" / "time_series" / self.field_statistic.name / f"{self.registered_field.name}-{snapshot_dir.name}{settings_tag}.json"
 
     @staticmethod
     def _compute_time_point(

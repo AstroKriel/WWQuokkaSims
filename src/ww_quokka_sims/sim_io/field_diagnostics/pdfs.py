@@ -28,7 +28,7 @@ from jormi.ww_types import bounds_types
 from jormi.ww_validation import validate_arrays, validate_types
 
 ## local
-from ww_quokka_sims.sim_io.field_diagnostics import field_palettes
+from ww_quokka_sims.sim_io.field_diagnostics import field_palettes, name_output_files
 from ww_quokka_sims.sim_io.snapshots import (
     field_registry,
     find_snapshots,
@@ -194,6 +194,54 @@ class FieldPDF:
 
 
 ##
+## === FILE NAMES
+##
+
+
+def _make_data_tag(
+    *,
+    registered_field: field_registry.RegisteredField,
+    use_amr_leaves: bool,
+    weight_by_cell_volume: bool,
+    use_log10_bins: bool,
+) -> str:
+    """Filename stem, tagged with `amr_leaves_`, `volume_weighted_` and/or `log10_` to keep each
+    mode's cached output from colliding with (and being silently reused as) another mode's.
+
+    The filename is a hint for humans browsing the directory, not the source of truth (it can
+    be renamed); the saved `use_log10_bins`/`is_volume_weighted` flags and `log10_bin_centers`
+    key inside the file itself are what downstream code should actually check.
+    """
+    data_tag = registered_field.name
+    if use_amr_leaves:
+        data_tag = f"amr_leaves_{data_tag}"
+    if weight_by_cell_volume:
+        data_tag = f"volume_weighted_{data_tag}"
+    if use_log10_bins:
+        data_tag = f"log10_{data_tag}"
+    return data_tag
+
+
+def _make_settings_tag(
+    *,
+    use_amr_leaves: bool,
+    amr_level: int,
+    num_bins: int,
+) -> str:
+    """AMR leaves pool the cells of every level, so `amr_level` does not change their PDF and is left out."""
+    if use_amr_leaves:
+        return name_output_files.make_settings_tag(
+            amr_level=None,
+            num_bins=num_bins,
+        )
+    else:
+        return name_output_files.make_settings_tag(
+            amr_level=amr_level,
+            num_bins=num_bins,
+        )
+
+
+##
 ## === FIELD PROCESSING
 ##
 
@@ -234,32 +282,23 @@ class ComputePDFs:
         self.use_amr_leaves = use_amr_leaves
         self.weight_by_cell_volume = weight_by_cell_volume
 
-    def _get_data_tag(
-        self,
-    ) -> str:
-        """Filename stem, tagged with `amr_leaves_`, `volume_weighted_` and/or `log10_` to keep each
-        mode's cached output from colliding with (and being silently reused as) another mode's.
-
-        The filename is a hint for humans browsing the directory, not the source of truth (it can
-        be renamed); the saved `use_log10_bins`/`is_volume_weighted` flags and `log10_bin_centers`
-        key inside the file itself are what downstream code should actually check.
-        """
-        data_tag = self.registered_field.name
-        if self.use_amr_leaves:
-            data_tag = f"amr_leaves_{data_tag}"
-        if self.weight_by_cell_volume:
-            data_tag = f"volume_weighted_{data_tag}"
-        if self.use_log10_bins:
-            data_tag = f"log10_{data_tag}"
-        return data_tag
-
     def _get_data_path(
         self,
         *,
         padded_step_index_string: str,
     ) -> pathlib.Path:
-        data_tag = self._get_data_tag()
-        return self.data_dir / f"{data_tag}-pdf-index={padded_step_index_string}.json"
+        data_tag = _make_data_tag(
+            registered_field=self.registered_field,
+            use_amr_leaves=self.use_amr_leaves,
+            weight_by_cell_volume=self.weight_by_cell_volume,
+            use_log10_bins=self.use_log10_bins,
+        )
+        settings_tag = _make_settings_tag(
+            use_amr_leaves=self.use_amr_leaves,
+            amr_level=self.amr_level,
+            num_bins=self.num_bins,
+        )
+        return self.data_dir / f"{data_tag}-pdf-index={padded_step_index_string}{settings_tag}.json"
 
     @staticmethod
     def _estimate_pdf(
@@ -549,25 +588,6 @@ class GeneratePDFs:
         self.use_amr_leaves = use_amr_leaves
         self.weight_by_cell_volume = weight_by_cell_volume
 
-    def _get_data_tag(
-        self,
-    ) -> str:
-        """Filename stem, tagged with `amr_leaves_`, `volume_weighted_` and/or `log10_` to keep each
-        mode's cached output from colliding with (and being silently reused as) another mode's.
-
-        The filename is a hint for humans browsing the directory, not the source of truth (it can
-        be renamed); the saved `use_log10_bins`/`is_volume_weighted` flags and `log10_bin_centers`
-        key inside the file itself are what downstream code should actually check.
-        """
-        data_tag = self.registered_field.name
-        if self.use_amr_leaves:
-            data_tag = f"amr_leaves_{data_tag}"
-        if self.weight_by_cell_volume:
-            data_tag = f"volume_weighted_{data_tag}"
-        if self.use_log10_bins:
-            data_tag = f"log10_{data_tag}"
-        return data_tag
-
     @staticmethod
     def _style_panel_grid(
         *,
@@ -694,7 +714,12 @@ class GeneratePDFs:
             comp_latex_labels=field_pdfs[0].comp_latex_labels,
             use_log10_bins=self.use_log10_bins,
         )
-        data_tag = self._get_data_tag()
+        data_tag = _make_data_tag(
+            registered_field=self.registered_field,
+            use_amr_leaves=self.use_amr_leaves,
+            weight_by_cell_volume=self.weight_by_cell_volume,
+            use_log10_bins=self.use_log10_bins,
+        )
         figure_path = figures_dir / f"{data_tag}-pdfs-summary.png"
         manage_figure.save_and_close_figure(
             figure=figure,
@@ -722,12 +747,22 @@ class GeneratePDFs:
         )
         field_pdfs = compute_pdfs_pipeline.run()
         if field_pdfs and self.save_figure:
-            data_tag = self._get_data_tag()
+            data_tag = _make_data_tag(
+                registered_field=self.registered_field,
+                use_amr_leaves=self.use_amr_leaves,
+                weight_by_cell_volume=self.weight_by_cell_volume,
+                use_log10_bins=self.use_log10_bins,
+            )
+            settings_tag = _make_settings_tag(
+                use_amr_leaves=self.use_amr_leaves,
+                amr_level=self.amr_level,
+                num_bins=self.num_bins,
+            )
             for field_pdf in field_pdfs:
                 padded_step_index_string = field_pdf.step_index.get_padded_string(
                     index_width=self.index_width,
                 )
-                figure_path = self.figures_dir / f"{data_tag}-pdf-index={padded_step_index_string}.png"
+                figure_path = self.figures_dir / f"{data_tag}-pdf-index={padded_step_index_string}{settings_tag}.png"
                 if self.overwrite or not figure_path.exists():
                     self._save_snapshot_figure(
                         field_pdf=field_pdf,

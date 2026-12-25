@@ -29,7 +29,7 @@ from jormi.ww_plots import (
 from jormi.ww_types import bounds_types
 
 ## local
-from ww_quokka_sims.sim_io.field_diagnostics import field_palettes
+from ww_quokka_sims.sim_io.field_diagnostics import field_palettes, name_output_files
 from ww_quokka_sims.sim_io.snapshots import (
     field_registry,
     find_snapshots,
@@ -641,7 +641,7 @@ class GenerateFieldSlices:
         if self.field_args.use_native_slice:
             mode_tag = "-native_slice"
         else:
-            mode_tag = f"-amr_level={self.field_args.amr_level}"
+            mode_tag = name_output_files.make_settings_tag(amr_level=self.field_args.amr_level)
         return (
             f"{field_name}{comp_tag}-slice={axis_to_slice.axis_label}-index={padded_step_index_string}"
             f"{mode_tag}.npz"
@@ -655,11 +655,13 @@ class GenerateFieldSlices:
         field_name = self.field_args.registered_field.name
         if self.field_args.use_native_slice:
             field_tag = f"native_slice_{field_name}"
+            settings_tag = name_output_files.make_settings_tag(amr_level=None)
         else:
             field_tag = field_name
+            settings_tag = name_output_files.make_settings_tag(amr_level=self.field_args.amr_level)
         if self.apply_log10_plot:
             field_tag = f"log10_{field_tag}"
-        return f"{field_tag}-slice-index={padded_step_index_string}.png"
+        return f"{field_tag}-slice-index={padded_step_index_string}{settings_tag}.png"
 
     def _find_comp_axes(
         self,
@@ -1090,7 +1092,11 @@ def animate_saved_figures(
     figures_dir: pathlib.Path,
     fields_to_plot: tuple[str, ...],
     apply_log10_plot: bool = False,
+    amr_level: int = 0,
 ) -> None:
+    """Stitch the saved slice figures of each field into a video, using only those made at `amr_level`."""
+    settings_tag = name_output_files.make_settings_tag(amr_level=amr_level)
+    figure_suffix = f"{settings_tag}.png"
     for field_name in fields_to_plot:
         if apply_log10_plot:
             field_tag = f"log10_{field_name}"
@@ -1100,7 +1106,7 @@ def animate_saved_figures(
         figure_paths = manage_io.get_matching_directory_entries(
             directory=figures_dir,
             prefix=figure_prefix,
-            suffix=".png",
+            suffix=figure_suffix,
             include_folders=False,
         )
         if len(figure_paths) < 3:
@@ -1113,7 +1119,7 @@ def animate_saved_figures(
         manage_figure.animate_frames_to_video(
             frames_dir=figures_dir,
             video_path=video_path,
-            pattern=f"{figure_prefix}*.png",
+            pattern=f"{figure_prefix}*{figure_suffix}",
             frames_per_second=60,
             timeout_seconds=120,
         )
