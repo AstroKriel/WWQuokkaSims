@@ -181,6 +181,7 @@ class TestFindCompAxes(unittest.TestCase):
             comp_axes = generate_field_slices._find_comp_axes(
                 padded_step_index_string="0000000",
                 data_dir=pathlib.Path(tmp_dir),
+                pressure_source=None,
             )
         self.assertIsNone(comp_axes)
 
@@ -195,6 +196,7 @@ class TestFindCompAxes(unittest.TestCase):
             comp_axes = generate_field_slices._find_comp_axes(
                 padded_step_index_string="0000000",
                 data_dir=pathlib.Path(tmp_dir),
+                pressure_source=None,
             )
         self.assertIsNone(comp_axes)
 

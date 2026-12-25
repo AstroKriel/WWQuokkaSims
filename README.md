@@ -51,7 +51,9 @@ done
 
 For an isothermal gas, add `eos: {backend: ideal, gamma: 1, cs_isothermal: <sound speed>}` instead.
 
-> **Note:** after a restart, Quokka can store the equation of state of the build that wrote the checkpoint ([quokka#2517](https://github.com/quokka-astro/quokka/issues/2517)). This only matters if it was changed between the two builds; `gas_pressure` is not affected. If so, correct `metadata.yaml`, and rerun with `--overwrite`, since saved results are not checked against it.
+Every saved result that depends on the pressure records what it was computed from, as `pressure_source`: `gas_pressure`, or the stored value, such as `gamma=1.4`. A saved result is only reused if this matches the snapshot, so correcting `metadata.yaml` makes the tools compute it again.
+
+> **Note:** after a restart, Quokka can store the equation of state of the build that wrote the checkpoint ([quokka#2517](https://github.com/quokka-astro/quokka/issues/2517)). This only matters if it was changed between the two builds; `gas_pressure` is not affected. If so, correct `metadata.yaml`.
 
 ## License
 

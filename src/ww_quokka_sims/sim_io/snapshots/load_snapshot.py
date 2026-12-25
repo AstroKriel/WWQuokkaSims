@@ -265,6 +265,16 @@ class QuokkaSnapshot(
         else:
             return equation_of_state.read_stored_eos(snapshot_dir=self.snapshot_dir)
 
+    def describe_pressure_source(
+        self,
+    ) -> str:
+        """Say what the pressure is computed from: `gas_pressure`, or the stored equation of state, eg. `gamma=1.4`."""
+        eos = self._resolve_eos_for_pressure()
+        if eos is None:
+            return "gas_pressure"
+        else:
+            return eos.description
+
     ##
     ## --- RESOLVE FIELD
     ##

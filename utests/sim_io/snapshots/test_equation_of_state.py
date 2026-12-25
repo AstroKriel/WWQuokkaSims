@@ -283,19 +283,6 @@ class TestPressureSource(unittest.TestCase):
         self.assertIsNone(subdomain_fields.pressure_sfield_3d)
 
 
-class TestEOSTag(unittest.TestCase):
-
-    def test_only_results_that_rest_on_the_equation_of_state_are_tagged(
-        self,
-    ):
-        tagged_field_names = {
-            registered_field.name for registered_field in field_registry.REGISTERED_FIELD_LOOKUP.values()
-            if registered_field.eos_tag == "-eos=snapshot"
-        }
-        self.assertEqual(tagged_field_names, {"pressure", "plasma_beta"})
-        self.assertEqual(field_registry.REGISTERED_FIELD_LOOKUP["density"].eos_tag, "")
-
-
 ##
 ## === ENTRY POINT
 ##

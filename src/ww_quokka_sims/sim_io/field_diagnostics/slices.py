@@ -29,7 +29,7 @@ from jormi.ww_plots import (
 from jormi.ww_types import bounds_types
 
 ## local
-from ww_quokka_sims.sim_io.field_diagnostics import field_palettes, name_output_files
+from ww_quokka_sims.sim_io.field_diagnostics import check_saved_results, field_palettes, name_output_files
 from ww_quokka_sims.sim_io.snapshots import (
     field_registry,
     find_snapshots,
@@ -55,6 +55,7 @@ class FieldSlice:
     sim_time: float
     step_index: find_snapshots.StepIndex
     amr_level: int = 0
+    pressure_source: str | None = None
 
     def save_to_file(
         self,
@@ -71,6 +72,7 @@ class FieldSlice:
             sim_time=self.sim_time,
             step_index=self.step_index.value,
             amr_level=self.amr_level,
+            **check_saved_results.make_pressure_source_entry(pressure_source=self.pressure_source),
         )
 
     @classmethod
@@ -80,6 +82,9 @@ class FieldSlice:
         file_path: pathlib.Path,
     ) -> "FieldSlice":
         with numpy.load(file_path) as npz:
+            pressure_source = None
+            if check_saved_results.PRESSURE_SOURCE_KEY in npz:
+                pressure_source = str(npz[check_saved_results.PRESSURE_SOURCE_KEY])
             saved_bounds = npz["axis_bounds"]
             axis_bounds: AxisBounds = (
                 (float(saved_bounds[0][0]), float(saved_bounds[0][1])),
@@ -94,6 +99,7 @@ class FieldSlice:
                 sim_time=float(npz["sim_time"]),
                 step_index=find_snapshots.StepIndex.from_value(step_index_value=int(npz["step_index"])),
                 amr_level=int(npz["amr_level"]),
+                pressure_source=pressure_source,
             )
 
 
@@ -560,6 +566,7 @@ class GenerateFieldSlices:
         comp_sliced_pairs: list[tuple[cartesian_axes.CartesianAxis_3D | None, SlicedComp]],
         padded_step_index_string: str,
         data_dir: pathlib.Path,
+        pressure_source: str | None,
     ) -> None:
         for comp_axis, sliced_comp in comp_sliced_pairs:
             for axis_to_slice, field_slice in sliced_comp.sliced_by_axis.items():
@@ -568,7 +575,10 @@ class GenerateFieldSlices:
                     axis_to_slice=axis_to_slice,
                     padded_step_index_string=padded_step_index_string,
                 )
-                field_slice.save_to_file(file_path=data_dir / data_file_name)
+                dataclasses.replace(
+                    field_slice,
+                    pressure_source=pressure_source,
+                ).save_to_file(file_path=data_dir / data_file_name)
 
     def _plot_sliced_comps(
         self,
@@ -639,12 +649,9 @@ class GenerateFieldSlices:
         ## tagged by read mode so a native-slice run's cache is never silently reused as (or
         ## silently overwrites) a whole-domain run's, and vice versa
         if self.field_args.use_native_slice:
-            mode_tag = f"-native_slice{self.field_args.registered_field.eos_tag}"
+            mode_tag = "-native_slice"
         else:
-            mode_tag = name_output_files.make_settings_tag(
-                amr_level=self.field_args.amr_level,
-                eos_tag=self.field_args.registered_field.eos_tag,
-            )
+            mode_tag = name_output_files.make_settings_tag(amr_level=self.field_args.amr_level)
         return (
             f"{field_name}{comp_tag}-slice={axis_to_slice.axis_label}-index={padded_step_index_string}"
             f"{mode_tag}.npz"
@@ -658,25 +665,33 @@ class GenerateFieldSlices:
         field_name = self.field_args.registered_field.name
         if self.field_args.use_native_slice:
             field_tag = f"native_slice_{field_name}"
-            settings_tag = name_output_files.make_settings_tag(
-                amr_level=None,
-                eos_tag=self.field_args.registered_field.eos_tag,
-            )
+            settings_tag = name_output_files.make_settings_tag(amr_level=None)
         else:
             field_tag = field_name
-            settings_tag = name_output_files.make_settings_tag(
-                amr_level=self.field_args.amr_level,
-                eos_tag=self.field_args.registered_field.eos_tag,
-            )
+            settings_tag = name_output_files.make_settings_tag(amr_level=self.field_args.amr_level)
         if self.apply_log10_plot:
             field_tag = f"log10_{field_tag}"
         return f"{field_tag}-slice-index={padded_step_index_string}{settings_tag}.png"
+
+    @staticmethod
+    def _can_reuse_all(
+        *,
+        file_paths: list[pathlib.Path],
+        pressure_source: str | None,
+    ) -> bool:
+        return (len(file_paths) > 0) and all(
+            check_saved_results.can_reuse_saved_result(
+                file_path=file_path,
+                pressure_source=pressure_source,
+            ) for file_path in file_paths
+        )
 
     def _find_comp_axes(
         self,
         *,
         padded_step_index_string: str,
         data_dir: pathlib.Path,
+        pressure_source: str | None,
     ) -> list[cartesian_axes.CartesianAxis_3D | None] | None:
         """Return the comp identities of a complete saved dataset for this snapshot, without loading
         the raw field; `[None]` for a scalar field, `self.comps_to_plot` for a vector field, or `None`
@@ -689,7 +704,10 @@ class GenerateFieldSlices:
                 padded_step_index_string=padded_step_index_string,
             ) for axis_to_slice in self.axes_to_slice
         ]
-        if sfield_paths and all(sfield_path.exists() for sfield_path in sfield_paths):
+        if self._can_reuse_all(
+                file_paths=sfield_paths,
+                pressure_source=pressure_source,
+        ):
             return [None]
         else:
             vfield_paths = [
@@ -699,7 +717,10 @@ class GenerateFieldSlices:
                     padded_step_index_string=padded_step_index_string,
                 ) for comp_axis in self.comps_to_plot for axis_to_slice in self.axes_to_slice
             ]
-            if vfield_paths and all(vfield_path.exists() for vfield_path in vfield_paths):
+            if self._can_reuse_all(
+                    file_paths=vfield_paths,
+                    pressure_source=pressure_source,
+            ):
                 return list(self.comps_to_plot)
             else:
                 return None
@@ -713,6 +734,7 @@ class GenerateFieldSlices:
         step_index: find_snapshots.StepIndex,
         padded_step_index_string: str,
         data_dir: pathlib.Path,
+        pressure_source: str | None,
     ) -> None:
         for field_comp in field_comps:
             for axis_to_slice in self.axes_to_slice:
@@ -730,7 +752,10 @@ class GenerateFieldSlices:
                     axis_to_slice=axis_to_slice,
                     padded_step_index_string=padded_step_index_string,
                 )
-                field_slice.save_to_file(file_path=data_dir / data_file_name)
+                dataclasses.replace(
+                    field_slice,
+                    pressure_source=pressure_source,
+                ).save_to_file(file_path=data_dir / data_file_name)
 
     def _load_sliced_comps(
         self,
@@ -864,10 +889,15 @@ class GenerateFieldSlices:
         figure_path = figures_dir / self._get_figure_file_name(
             padded_step_index_string=padded_step_index_string,
         )
-        figure_is_needed = self.save_figure and (self.overwrite or not figure_path.exists())
+        registered_field = self.field_args.registered_field
+        pressure_source = registered_field.read_pressure_source(snapshot_dir=snapshot_dir)
+        figure_is_needed = self.save_figure and (
+            self.overwrite or registered_field.needs_pressure or not figure_path.exists()
+        )
         comp_axes = self._find_comp_axes(
             padded_step_index_string=padded_step_index_string,
             data_dir=data_dir,
+            pressure_source=pressure_source,
         )
         data_is_complete = comp_axes is not None
         data_is_needed = self.save_data and (self.overwrite or not data_is_complete)
@@ -902,6 +932,7 @@ class GenerateFieldSlices:
                         comp_sliced_pairs=comp_sliced_pairs,
                         padded_step_index_string=padded_step_index_string,
                         data_dir=data_dir,
+                        pressure_source=pressure_source,
                     )
                 if figure_is_needed:
                     sliced_comps = [sliced_comp for _, sliced_comp in comp_sliced_pairs]
@@ -924,6 +955,7 @@ class GenerateFieldSlices:
                         step_index=step_index,
                         padded_step_index_string=padded_step_index_string,
                         data_dir=data_dir,
+                        pressure_source=pressure_source,
                     )
                 if figure_is_needed:
                     sliced_comps = self._slice_field_comps(
@@ -1104,12 +1136,9 @@ def animate_saved_figures(
     amr_level: int = 0,
 ) -> None:
     """Stitch the saved slice figures of each field into a video, using only those made at `amr_level`."""
+    settings_tag = name_output_files.make_settings_tag(amr_level=amr_level)
+    figure_suffix = f"{settings_tag}.png"
     for field_name in fields_to_plot:
-        settings_tag = name_output_files.make_settings_tag(
-            amr_level=amr_level,
-            eos_tag=field_registry.REGISTERED_FIELD_LOOKUP[field_name].eos_tag,
-        )
-        figure_suffix = f"{settings_tag}.png"
         if apply_log10_plot:
             field_tag = f"log10_{field_name}"
         else:

@@ -26,7 +26,12 @@ from jormi.ww_types import bounds_types
 from jormi.ww_validation import validate_arrays, validate_types
 
 ## local
-from ww_quokka_sims.sim_io.field_diagnostics import ensure_finite_fields, field_palettes, name_output_files
+from ww_quokka_sims.sim_io.field_diagnostics import (
+    check_saved_results,
+    ensure_finite_fields,
+    field_palettes,
+    name_output_files,
+)
 from ww_quokka_sims.sim_io.snapshots import (
     field_registry,
     find_snapshots,
@@ -45,6 +50,7 @@ class FieldSpectrum:
     latex_label: latex_labels.LatexLabel
     log10_k_bin_centers: numpy.ndarray
     log10_power_spectrum: numpy.ndarray
+    pressure_source: str | None = None
 
     def __post_init__(
         self,
@@ -71,6 +77,7 @@ class FieldSpectrum:
                 "latex_label": self.latex_label.content,
                 "log10_k_bin_centers": self.log10_k_bin_centers,
                 "log10_power_spectrum": self.log10_power_spectrum,
+                **check_saved_results.make_pressure_source_entry(pressure_source=self.pressure_source),
             },
             overwrite=True,
             verbose=False,
@@ -103,6 +110,7 @@ class FieldSpectrum:
             latex_label=latex_labels.LatexLabel(content=data["latex_label"]),
             log10_k_bin_centers=numpy.asarray(data["log10_k_bin_centers"]),
             log10_power_spectrum=numpy.asarray(data["log10_power_spectrum"]),
+            pressure_source=data.get(check_saved_results.PRESSURE_SOURCE_KEY),
         )
 
 
@@ -142,10 +150,7 @@ class ComputeSpectra:
         *,
         padded_step_index_string: str,
     ) -> pathlib.Path:
-        settings_tag = name_output_files.make_settings_tag(
-            amr_level=self.amr_level,
-            eos_tag=self.registered_field.eos_tag,
-        )
+        settings_tag = name_output_files.make_settings_tag(amr_level=self.amr_level)
         return self.data_dir / f"{self.registered_field.name}-spectrum-index={padded_step_index_string}{settings_tag}.json"
 
     def _compute_spectrum(
@@ -194,16 +199,23 @@ class ComputeSpectra:
             )
             padded_step_index_string = step_index.get_padded_string(index_width=self.index_width)
             data_path = self._get_data_path(padded_step_index_string=padded_step_index_string)
+            pressure_source = self.registered_field.read_pressure_source(snapshot_dir=snapshot_dir)
             field_spectrum = None
-            if (not self.overwrite) and data_path.exists():
+            if (not self.overwrite) and check_saved_results.can_reuse_saved_result(
+                    file_path=data_path,
+                    pressure_source=pressure_source,
+            ):
                 field_spectrum = FieldSpectrum.load_from_file(file_path=data_path)
                 if not numpy.any(numpy.isfinite(field_spectrum.log10_power_spectrum)):
                     ## saved before undefined values stopped the run; computing it again explains the problem
                     field_spectrum = None
             if field_spectrum is None:
-                field_spectrum = self._compute_spectrum(
-                    snapshot_dir=snapshot_dir,
-                    step_index=step_index,
+                field_spectrum = dataclasses.replace(
+                    self._compute_spectrum(
+                        snapshot_dir=snapshot_dir,
+                        step_index=step_index,
+                    ),
+                    pressure_source=pressure_source,
                 )
                 if self.save_data:
                     manage_io.create_directory(
@@ -379,16 +391,13 @@ class GenerateSpectra:
         )
         field_spectra = compute_spectra_pipeline.run()
         if field_spectra and self.save_figure:
-            settings_tag = name_output_files.make_settings_tag(
-                amr_level=self.amr_level,
-                eos_tag=self.registered_field.eos_tag,
-            )
+            settings_tag = name_output_files.make_settings_tag(amr_level=self.amr_level)
             for field_spectrum in field_spectra:
                 padded_step_index_string = field_spectrum.step_index.get_padded_string(
                     index_width=self.index_width,
                 )
                 figure_path = self.figures_dir / f"{self.registered_field.name}-spectrum-index={padded_step_index_string}{settings_tag}.png"
-                if self.overwrite or not figure_path.exists():
+                if self.overwrite or self.registered_field.needs_pressure or not figure_path.exists():
                     self._save_snapshot_figure(
                         field_spectrum=field_spectrum,
                         figure_path=figure_path,
