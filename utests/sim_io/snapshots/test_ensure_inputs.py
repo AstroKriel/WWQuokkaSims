@@ -109,6 +109,7 @@ class TestBadStates(unittest.TestCase):
             snapshot_dir=snapshot_dir,
             sarray_lookup=sarray_lookup,
             num_box_cells=NUM_BOX_CELLS,
+            metadata_text="eos: {backend: ideal, gamma: 1.4}",
         )
         snapshot = load_snapshot.QuokkaSnapshot(
             snapshot_dir=snapshot_dir,

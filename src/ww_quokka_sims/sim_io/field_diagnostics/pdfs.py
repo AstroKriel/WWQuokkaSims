@@ -239,17 +239,20 @@ def _make_settings_tag(
     use_amr_leaves: bool,
     amr_level: int,
     num_bins: int,
+    eos_tag: str,
 ) -> str:
     """AMR leaves pool the cells of every level, so `amr_level` does not change their PDF and is left out."""
     if use_amr_leaves:
         return name_output_files.make_settings_tag(
             amr_level=None,
             num_bins=num_bins,
+            eos_tag=eos_tag,
         )
     else:
         return name_output_files.make_settings_tag(
             amr_level=amr_level,
             num_bins=num_bins,
+            eos_tag=eos_tag,
         )
 
 
@@ -324,6 +327,7 @@ class ComputePDFs:
             use_amr_leaves=self.use_amr_leaves,
             amr_level=self.amr_level,
             num_bins=self.num_bins,
+            eos_tag=self.registered_field.eos_tag,
         )
         return self.data_dir / f"{data_tag}-pdf-index={padded_step_index_string}{settings_tag}.json"
 
@@ -855,6 +859,7 @@ class GeneratePDFs:
                 use_amr_leaves=self.use_amr_leaves,
                 amr_level=self.amr_level,
                 num_bins=self.num_bins,
+                eos_tag=self.registered_field.eos_tag,
             )
             for field_pdf in field_pdfs:
                 padded_step_index_string = field_pdf.step_index.get_padded_string(

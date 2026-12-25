@@ -68,6 +68,11 @@ class DiagnosticPipeline:
         )
         self.snapshot_args = snapshot_args
         self.fields_to_plot = validate_types.as_tuple(param=field_args.fields)
+        self.given_eos = field_args.given_eos
+        field_registry.validate_given_eos_is_needed(
+            field_names=self.fields_to_plot,
+            given_eos=self.given_eos,
+        )
         self.amr_level = field_args.amr_level
         self.use_chunked_reader = field_args.use_chunked_reader
         if self.use_chunked_reader:
@@ -87,7 +92,10 @@ class DiagnosticPipeline:
     ) -> None:
         assert resolved_inputs.figures_dir is not None
         for field_name in self.fields_to_plot:
-            registered_field = field_registry.REGISTERED_FIELD_LOOKUP[field_name]
+            registered_field = field_registry.get_registered_field(
+                field_name=field_name,
+                given_eos=self.given_eos,
+            )
             generate_time_series = time_series.GenerateTimeSeries(
                 snapshot_dirs=resolved_inputs.snapshot_dirs,
                 registered_field=registered_field,

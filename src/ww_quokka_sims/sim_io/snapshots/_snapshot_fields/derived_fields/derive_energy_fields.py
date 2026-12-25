@@ -23,7 +23,7 @@ from jormi.ww_validation import validate_types
 ## the package fully resolved while it is still mid-import -- a real circular dependency
 from ..fields_protocol import FieldsProtocol
 from ..read_fields import HelmholtzKineticEnergy
-from ... import ensure_inputs, field_labels
+from ... import ensure_inputs, equation_of_state, field_labels
 from ..._snapshot_readers import read_fields
 from ..._snapshot_readers.native_resolution import native_slice, native_values
 
@@ -436,34 +436,59 @@ class _DeriveEnergyFields:
     def compute_pressure_sfield(
         self: FieldsProtocol,
         *,
-        gamma: float = 5.0 / 3.0,
+        given_eos: equation_of_state.EquationOfState | None = None,
         magnetic_energy_sfield_3d: field_models.ScalarField_3D | None = None,
         amr_level: int = 0,
         use_chunked_reader: bool = False,
     ) -> field_models.ScalarField_3D:
         """
-        Compute thermal pressure: `p = (gamma - 1) * e_int`.
+        Compute thermal pressure: `p = (gamma - 1) * e_int`, or `p = rho * cs^2` for an isothermal gas.
+
+        Uses, in order: the pressure that Quokka stored, which requires `derived_vars = "gas_pressure"` in the
+        param TOML file; the equation of state that Quokka stored; `given_eos`, for older snapshots that store
+        neither. Raises if none of them is there, or if `given_eos` disagrees with the stored one.
 
         `magnetic_energy_sfield_3d` lets a caller that already computed `e_mag` pass it in,
         instead of paying for `|vec(b)|^2` a second time. See `_load_3d_sarray` for `use_chunked_reader`.
         """
-        validate_types.ensure_finite_float(
-            param=gamma,
-            param_name="gamma",
-            allow_none=False,
-            require_positive=True,
-            allow_zero=False,
-        )
-        internal_energy_sfield_3d = self.compute_internal_energy_sfield(
-            magnetic_energy_sfield_3d=magnetic_energy_sfield_3d,
-            amr_level=amr_level,
-            use_chunked_reader=use_chunked_reader,
-        )
-        E_int_sarray = field_models.extract_3d_sarray(
-            sfield_3d=internal_energy_sfield_3d,
-            param_name="<E_int_sfield_3d>",
-        )
-        p_sarray = (gamma - 1.0) * E_int_sarray
+        eos = self._resolve_eos_for_pressure(given_eos=given_eos)
+        if eos is None:
+            return self.load_3d_sfield(
+                field_key=self._get_sfield_key(field_name="gas_pressure"),
+                field_name="pressure",
+                latex_label=field_labels.PRESSURE.content,
+                amr_level=amr_level,
+                use_chunked_reader=use_chunked_reader,
+            )
+        elif eos.cs_isothermal is not None:
+            rho_sarray_3d = field_models.extract_3d_sarray(
+                sfield_3d=self.load_3d_density_sfield(
+                    amr_level=amr_level,
+                    use_chunked_reader=use_chunked_reader,
+                ),
+                param_name="<rho_sfield_3d>",
+            )
+            ensure_inputs.ensure_physical_inputs(
+                farray_lookup={
+                    "density": rho_sarray_3d,
+                },
+                result_name="pressure",
+                definition="density * cs_isothermal^2",
+                region_name="the whole domain",
+                snapshot_dir=self.snapshot_dir,
+            )
+            p_sarray = rho_sarray_3d * eos.cs_isothermal**2
+        else:
+            internal_energy_sfield_3d = self.compute_internal_energy_sfield(
+                magnetic_energy_sfield_3d=magnetic_energy_sfield_3d,
+                amr_level=amr_level,
+                use_chunked_reader=use_chunked_reader,
+            )
+            E_int_sarray = field_models.extract_3d_sarray(
+                sfield_3d=internal_energy_sfield_3d,
+                param_name="<E_int_sfield_3d>",
+            )
+            p_sarray = (eos.gamma - 1.0) * E_int_sarray
         uniform_grid_domain_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level)
         return field_models.ScalarField_3D.from_3d_sarray(
             sarray_3d=p_sarray,
@@ -476,62 +501,89 @@ class _DeriveEnergyFields:
     def load_3d_pressure_amr_leaves(
         self: FieldsProtocol,
         *,
-        gamma: float = 5.0 / 3.0,
+        given_eos: equation_of_state.EquationOfState | None = None,
         magnetic_energy_leaves: read_fields.AMRLeaves | None = None,
     ) -> read_fields.AMRLeaves:
         """
-        Load thermal pressure `p = (gamma - 1) * e_int` at every leaf cell across the full AMR
-        hierarchy.
+        Load thermal pressure at every leaf cell across the full AMR hierarchy. See `compute_pressure_sfield` for
+        where it comes from, and for `given_eos`.
 
         `magnetic_energy_leaves` lets a caller that already computed `e_mag` pass it in,
         instead of paying for `|vec(b)|^2` a second time.
         """
-        validate_types.ensure_finite_float(
-            param=gamma,
-            param_name="gamma",
-            allow_none=False,
-            require_positive=True,
-            allow_zero=False,
-        )
-        internal_energy_leaves = self.load_3d_internal_energy_amr_leaves(
-            magnetic_energy_leaves=magnetic_energy_leaves,
-        )
-        pressure_values = (gamma - 1.0) * internal_energy_leaves.values
-        return read_fields.AMRLeaves(
-            values=pressure_values,
-            cell_widths=internal_energy_leaves.cell_widths,
-            positions=internal_energy_leaves.positions,
-        )
+        eos = self._resolve_eos_for_pressure(given_eos=given_eos)
+        if eos is None:
+            return self.load_amr_leaves(field_key=self._get_sfield_key(field_name="gas_pressure"))
+        elif eos.cs_isothermal is not None:
+            density_leaves = self.load_3d_density_amr_leaves()
+            ensure_inputs.ensure_physical_inputs(
+                farray_lookup={
+                    "density": density_leaves.values,
+                },
+                result_name="pressure",
+                definition="density * cs_isothermal^2",
+                region_name="the leaf cells",
+                snapshot_dir=self.snapshot_dir,
+            )
+            return read_fields.AMRLeaves(
+                values=density_leaves.values * eos.cs_isothermal**2,
+                cell_widths=density_leaves.cell_widths,
+                positions=density_leaves.positions,
+            )
+        else:
+            internal_energy_leaves = self.load_3d_internal_energy_amr_leaves(
+                magnetic_energy_leaves=magnetic_energy_leaves,
+            )
+            return read_fields.AMRLeaves(
+                values=(eos.gamma - 1.0) * internal_energy_leaves.values,
+                cell_widths=internal_energy_leaves.cell_widths,
+                positions=internal_energy_leaves.positions,
+            )
 
     def load_3d_pressure_native_slice(
         self: FieldsProtocol,
         *,
-        gamma: float = 5.0 / 3.0,
+        given_eos: equation_of_state.EquationOfState | None = None,
         axis_to_slice: cartesian_axes.CartesianAxis_3D,
         slice_coordinate: float,
         magnetic_energy_native_slice: tuple[numpy.ndarray, numpy.ndarray] | None = None,
     ) -> tuple[numpy.ndarray, numpy.ndarray]:
         """
-        Load thermal pressure `p = (gamma - 1) * e_int`, and its per-pixel native `dx`, on a
-        genuine AMR-native slice.
+        Load thermal pressure, and its per-pixel native `dx`, on a genuine AMR-native slice. See
+        `compute_pressure_sfield` for where it comes from, and for `given_eos`.
 
         `magnetic_energy_native_slice` lets a caller that already computed `e_mag` pass it in,
         instead of paying for `|vec(b)|^2` a second time.
         """
-        validate_types.ensure_finite_float(
-            param=gamma,
-            param_name="gamma",
-            allow_none=False,
-            require_positive=True,
-            allow_zero=False,
-        )
-        internal_energy_sarray_2d, internal_energy_cell_width_2d = self.load_3d_internal_energy_native_slice(
-            axis_to_slice=axis_to_slice,
-            slice_coordinate=slice_coordinate,
-            magnetic_energy_native_slice=magnetic_energy_native_slice,
-        )
-        pressure_sarray_2d = (gamma - 1.0) * internal_energy_sarray_2d
-        return pressure_sarray_2d, internal_energy_cell_width_2d
+        eos = self._resolve_eos_for_pressure(given_eos=given_eos)
+        if eos is None:
+            return self.load_native_slice_sarray(
+                field_key=self._get_sfield_key(field_name="gas_pressure"),
+                axis_to_slice=axis_to_slice,
+                slice_coordinate=slice_coordinate,
+            )
+        elif eos.cs_isothermal is not None:
+            rho_sarray_2d, rho_cell_width_2d = self.load_3d_density_native_slice(
+                axis_to_slice=axis_to_slice,
+                slice_coordinate=slice_coordinate,
+            )
+            ensure_inputs.ensure_physical_inputs(
+                farray_lookup={
+                    "density": rho_sarray_2d,
+                },
+                result_name="pressure",
+                definition="density * cs_isothermal^2",
+                region_name="the native slice",
+                snapshot_dir=self.snapshot_dir,
+            )
+            return rho_sarray_2d * eos.cs_isothermal**2, rho_cell_width_2d
+        else:
+            internal_energy_sarray_2d, internal_energy_cell_width_2d = self.load_3d_internal_energy_native_slice(
+                axis_to_slice=axis_to_slice,
+                slice_coordinate=slice_coordinate,
+                magnetic_energy_native_slice=magnetic_energy_native_slice,
+            )
+            return (eos.gamma - 1.0) * internal_energy_sarray_2d, internal_energy_cell_width_2d
 
     def compute_helmholtz_kinetic_energy(
         self: FieldsProtocol,

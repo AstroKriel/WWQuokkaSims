@@ -24,6 +24,7 @@ from jormi.ww_validation import validate_types
 from ww_quokka_sims._scripts.snapshot_tools import cli
 from ww_quokka_sims.sim_io.field_diagnostics import name_output_files
 from ww_quokka_sims.sim_io.snapshots import (
+    equation_of_state,
     field_registry,
     find_snapshots,
     load_snapshot,
@@ -102,7 +103,10 @@ class FieldExtractor:
     ) -> str:
         field_name = self.field_args.registered_field.name
         padded_step_index_string = step_index.get_padded_string(index_width=index_width)
-        settings_tag = name_output_files.make_settings_tag(amr_level=self.field_args.amr_level)
+        settings_tag = name_output_files.make_settings_tag(
+            amr_level=self.field_args.amr_level,
+            eos_tag=self.field_args.registered_field.eos_tag,
+        )
         return f"{field_name}-index={padded_step_index_string}{settings_tag}.npz"
 
     def _load_field(
@@ -206,9 +210,13 @@ def extract_fields_in_serial(
     overwrite: bool = False,
     amr_level: int = 0,
     use_chunked_reader: bool = False,
+    given_eos: equation_of_state.EquationOfState | None = None,
 ) -> None:
     for field_name in fields_to_extract:
-        registered_field = field_registry.REGISTERED_FIELD_LOOKUP[field_name]
+        registered_field = field_registry.get_registered_field(
+            field_name=field_name,
+            given_eos=given_eos,
+        )
         field_extractor = FieldExtractor(
             snapshot_tag=snapshot_tag,
             field_args=ResolvedFieldArgs(
@@ -260,11 +268,15 @@ def extract_fields_in_parallel(
     overwrite: bool = False,
     amr_level: int = 0,
     use_chunked_reader: bool = False,
+    given_eos: equation_of_state.EquationOfState | None = None,
     num_workers: int | None = None,
 ) -> None:
     grouped_args: list[WorkerArgs] = []
     for field_name in fields_to_extract:
-        registered_field = field_registry.REGISTERED_FIELD_LOOKUP[field_name]
+        registered_field = field_registry.get_registered_field(
+            field_name=field_name,
+            given_eos=given_eos,
+        )
         for snapshot_dir in snapshot_dirs:
             worker_args = WorkerArgs(
                 snapshot_dir=str(snapshot_dir),
@@ -310,6 +322,11 @@ class DatasetPipeline:
         )
         self.snapshot_args = snapshot_args
         self.fields_to_extract = validate_types.as_tuple(param=field_comp_args.fields)
+        self.given_eos = field_comp_args.given_eos
+        field_registry.validate_given_eos_is_needed(
+            field_names=self.fields_to_extract,
+            given_eos=self.given_eos,
+        )
         self.comps_to_extract = cli.parse_axes(axes=field_comp_args.comps)
         self.amr_level = field_comp_args.amr_level
         self.use_chunked_reader = field_comp_args.use_chunked_reader
@@ -339,6 +356,7 @@ class DatasetPipeline:
                 overwrite=self.data_output_args.overwrite,
                 amr_level=self.amr_level,
                 use_chunked_reader=self.use_chunked_reader,
+                given_eos=self.given_eos,
                 num_workers=self.num_workers,
             )
         else:
@@ -352,6 +370,7 @@ class DatasetPipeline:
                 overwrite=self.data_output_args.overwrite,
                 amr_level=self.amr_level,
                 use_chunked_reader=self.use_chunked_reader,
+                given_eos=self.given_eos,
             )
 
     def run(

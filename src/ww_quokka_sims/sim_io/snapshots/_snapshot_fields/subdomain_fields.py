@@ -21,7 +21,7 @@ from jormi.ww_validation import validate_types
 
 ## local
 from .fields_protocol import FieldsProtocol
-from .. import ensure_inputs, field_labels
+from .. import ensure_inputs, equation_of_state, field_labels
 
 ##
 ## === DATA STRUCTURES
@@ -81,7 +81,8 @@ class _LoadSubdomainFields:
         self: FieldsProtocol,
         *,
         subdomain_3d: domain_models.Subdomain_3D,
-        gamma: float | None,
+        include_pressure: bool = True,
+        given_eos: equation_of_state.EquationOfState | None = None,
         dtype: type[numpy.float64] | type[numpy.float32] = numpy.float64,
     ) -> SubdomainFields:
         """
@@ -96,23 +97,24 @@ class _LoadSubdomainFields:
         - `subdomain_3d`:
             Which cells to load, cut out of the domain that `load_3d_uniform_grid_domain` returns.
 
-        - `gamma`:
-            Adiabatic index for `p = (gamma - 1) * e_int`; `None` leaves out the pressure.
+        - `include_pressure`:
+            Whether to load the pressure as well.
+
+        - `given_eos`:
+            Equation of state for snapshots that do not store one; see `compute_pressure_sfield`.
 
         - `dtype`:
             Precision that the fields are stored in; every quantity is derived in double precision first.
         """
-        validate_types.ensure_finite_float(
-            param=gamma,
-            param_name="gamma",
-            allow_none=True,
-            require_positive=True,
+        validate_types.ensure_bool(
+            param=include_pressure,
+            param_name="include_pressure",
         )
         _ensure_subdomain_of_snapshot(
             subdomain_3d=subdomain_3d,
             snapshot_domain_3d=self.load_3d_uniform_grid_domain(),
         )
-        ## order in which the fields are stacked: density, momentum, magnetic, total energy
+        ## order in which the fields are stacked: density, momentum, magnetic, then what the pressure needs
         axes = cartesian_axes.DEFAULT_3D_AXES_ORDER
         momentum_key_lookup = self._get_vfield_key_lookup(field_name="momentum")
         field_keys = [self._get_sfield_key(field_name="density")]
@@ -126,8 +128,13 @@ class _LoadSubdomainFields:
             b_key_lookup = self._get_vfield_key_lookup(field_name="magnetic")
             field_keys += [b_key_lookup[_axis] for _axis in axes]
             b_varray_3d = numpy.empty((3, *sarray_shape), dtype=dtype)
-        if gamma is not None:
-            field_keys.append(self._get_sfield_key(field_name="total_energy"))
+        eos = None
+        if include_pressure:
+            eos = self._resolve_eos_for_pressure(given_eos=given_eos)
+            if eos is None:
+                field_keys.append(self._get_sfield_key(field_name="gas_pressure"))
+            elif not eos.is_isothermal:
+                field_keys.append(self._get_sfield_key(field_name="total_energy"))
             p_sarray_3d = numpy.empty(sarray_shape, dtype=dtype)
         for piece in self._iterate_subdomain_pieces(
                 field_keys=tuple(field_keys),
@@ -155,27 +162,32 @@ class _LoadSubdomainFields:
                     region_name="one piece of the subdomain",
                     snapshot_dir=self.snapshot_dir,
                 )
-            if p_sarray_3d is not None:
-                ensure_inputs.ensure_physical_inputs(
-                    farray_lookup={"total_energy": piece.farray[-1]},
-                    result_name="pressure",
-                    definition="(gamma - 1) * (total_energy - kinetic_energy - magnetic_energy)",
-                    region_name="one piece of the subdomain",
-                    snapshot_dir=self.snapshot_dir,
-                )
             v_piece_varray = piece.farray[1:4] / rho_piece_sarray
             rho_sarray_3d[piece.cell_range] = rho_piece_sarray
             v_varray_3d[(slice(None), *piece.cell_range)] = v_piece_varray
             if b_varray_3d is not None:
                 b_varray_3d[(slice(None), *piece.cell_range)] = piece.farray[4:7]
-            if (p_sarray_3d is not None) and (gamma is not None):
-                ## e_int = e_tot - rho |v|^2 / 2 - |b|^2 / 2
-                v_sq_sarray = farray_operators.compute_sum_of_varray_comps_squared(v_piece_varray)
-                e_int_sarray = piece.farray[-1] - 0.5 * rho_piece_sarray * v_sq_sarray
-                if b_varray_3d is not None:
-                    b_sq_sarray = farray_operators.compute_sum_of_varray_comps_squared(piece.farray[4:7])
-                    e_int_sarray -= 0.5 * b_sq_sarray
-                p_sarray_3d[piece.cell_range] = (gamma - 1.0) * e_int_sarray
+            if p_sarray_3d is not None:
+                if eos is None:
+                    p_piece_sarray = piece.farray[-1]
+                elif eos.cs_isothermal is not None:
+                    p_piece_sarray = rho_piece_sarray * eos.cs_isothermal**2
+                else:
+                    ensure_inputs.ensure_physical_inputs(
+                        farray_lookup={"total_energy": piece.farray[-1]},
+                        result_name="pressure",
+                        definition="(gamma - 1) * (total_energy - kinetic_energy - magnetic_energy)",
+                        region_name="one piece of the subdomain",
+                        snapshot_dir=self.snapshot_dir,
+                    )
+                    ## e_int = e_tot - rho |v|^2 / 2 - |b|^2 / 2
+                    v_sq_sarray = farray_operators.compute_sum_of_varray_comps_squared(v_piece_varray)
+                    e_int_sarray = piece.farray[-1] - 0.5 * rho_piece_sarray * v_sq_sarray
+                    if b_varray_3d is not None:
+                        b_sq_sarray = farray_operators.compute_sum_of_varray_comps_squared(piece.farray[4:7])
+                        e_int_sarray -= 0.5 * b_sq_sarray
+                    p_piece_sarray = (eos.gamma - 1.0) * e_int_sarray
+                p_sarray_3d[piece.cell_range] = p_piece_sarray
         magnetic_vfield_3d = None
         pressure_sfield_3d = None
         if b_varray_3d is not None:

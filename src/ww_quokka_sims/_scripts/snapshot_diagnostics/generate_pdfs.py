@@ -46,6 +46,11 @@ class DiagnosticPipeline:
             )
         self.snapshot_args = snapshot_args
         self.fields_to_plot = validate_types.as_tuple(param=field_comp_args.fields)
+        self.given_eos = field_comp_args.given_eos
+        field_registry.validate_given_eos_is_needed(
+            field_names=self.fields_to_plot,
+            given_eos=self.given_eos,
+        )
         if field_comp_args.use_amr_leaves:
             field_registry.validate_fields_support_amr_leaves(field_names=self.fields_to_plot)
             if field_comp_args.amr_level != 0:
@@ -70,7 +75,10 @@ class DiagnosticPipeline:
         assert resolved_inputs.figures_dir is not None
         assert resolved_inputs.index_width is not None
         for field_name in self.fields_to_plot:
-            registered_field = field_registry.REGISTERED_FIELD_LOOKUP[field_name]
+            registered_field = field_registry.get_registered_field(
+                field_name=field_name,
+                given_eos=self.given_eos,
+            )
             generate_pdfs = pdfs.GeneratePDFs(
                 snapshot_dirs=resolved_inputs.snapshot_dirs,
                 snapshot_tag=self.snapshot_args.snapshot_tag,

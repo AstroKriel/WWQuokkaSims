@@ -387,7 +387,10 @@ class ComputeCompProfiles:
         axis_label: str,
         padded_step_index_string: str,
     ) -> pathlib.Path:
-        settings_tag = name_output_files.make_settings_tag(amr_level=self.amr_level)
+        settings_tag = name_output_files.make_settings_tag(
+            amr_level=self.amr_level,
+            eos_tag=self.registered_field.eos_tag,
+        )
         return self.data_dir / f"{self.registered_field.name}-axis={axis_label}-index={padded_step_index_string}{settings_tag}.json"
 
     def _save_snapshot_data(
@@ -746,7 +749,10 @@ class GenerateCompProfiles:
         figures_dir: pathlib.Path,
         padded_step_index_string: str,
     ) -> pathlib.Path:
-        settings_tag = name_output_files.make_settings_tag(amr_level=self.amr_level)
+        settings_tag = name_output_files.make_settings_tag(
+            amr_level=self.amr_level,
+            eos_tag=self.registered_field.eos_tag,
+        )
         return figures_dir / f"{self.registered_field.name}-profile-index={padded_step_index_string}{settings_tag}.png"
 
     @staticmethod

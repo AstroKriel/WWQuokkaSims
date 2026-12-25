@@ -25,15 +25,26 @@ with load_snapshot.QuokkaSnapshot(snapshot_dir="<path/to/plt>") as snapshot:
             full_domain=full_domain,
             cell_range=(slice(0, 64), slice(0, full_domain.resolution[1]), slice(0, full_domain.resolution[2])),
         ),
-        gamma=5.0 / 3.0,
     )
 ```
 
-The result holds `density_sfield_3d`, `velocity_vfield_3d`, `magnetic_vfield_3d` and `pressure_sfield_3d`. Pass `gamma=None` to leave out the pressure, and `dtype=numpy.float32` to halve the memory. Only the boxes that touch the subdomain are read, one at a time.
+The result holds `density_sfield_3d`, `velocity_vfield_3d`, `magnetic_vfield_3d` and `pressure_sfield_3d`. Pass `include_pressure=False` to skip the pressure, and `dtype=numpy.float32` to halve the memory. Only the boxes that touch the subdomain are read, one at a time.
 
 > **Note:** only the base level is read, so a refined snapshot is seen at its base resolution.
 
 > **Note:** a box that crosses the edge between two processes is read whole by both, so reading is fastest when the subdomains are at least as thick as the boxes.
+
+### Pressure and plasma beta
+
+The pressure depends on the equation of state that the simulation was run with, which is never assumed. It comes from the first of these that is there:
+
+1. `gas_pressure`, which Quokka stores if it is listed in `derived_vars` of the param TOML file.
+2. The `eos` block of the snapshot's `metadata.yaml`, which Quokka stores since [quokka#2443](https://github.com/quokka-astro/quokka/pull/2443) (December 2026). An isothermal gas uses `density * cs_isothermal^2`.
+3. The value you give, for older snapshots: `--adiabatic-index 5/3` or `--isothermal-sound-speed 1.0` on the command line, or `given_eos=EquationOfState(gamma=5.0 / 3.0)` in Python.
+
+Anything else stops with an error, including a given value that disagrees with the stored one.
+
+> **Note:** after a restart, Quokka can store the equation of state of the build that wrote the checkpoint ([quokka#2517](https://github.com/quokka-astro/quokka/issues/2517)). This only matters if it was changed between the two builds; `gas_pressure` is not affected. If you correct `metadata.yaml`, rerun with `--overwrite`, since saved results are not checked against it.
 
 ## License
 

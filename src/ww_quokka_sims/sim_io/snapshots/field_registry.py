@@ -7,6 +7,7 @@
 ## stdlib
 import dataclasses
 import inspect
+import typing
 
 from collections import abc as collections_abc
 
@@ -20,7 +21,7 @@ from jormi.ww_fields.uniform_grid.fields_3d import field_models
 from jormi.ww_plots import latex_labels
 
 ## local
-from ww_quokka_sims.sim_io.snapshots import field_labels, load_snapshot
+from ww_quokka_sims.sim_io.snapshots import equation_of_state, field_labels, load_snapshot
 
 ##
 ## === FIELD REGISTRY
@@ -45,6 +46,28 @@ class RegisteredField:
     field_loader_fn: collections_abc.Callable | None = None
     amr_leaf_loader_fn: collections_abc.Callable | None = None
     native_slice_loader_fn: collections_abc.Callable | None = None
+    needs_eos: bool = False
+    given_eos: equation_of_state.EquationOfState | None = None  # for snapshots that do not store their own
+
+    @property
+    def eos_tag(
+        self,
+    ) -> str:
+        """Part of an output file name that says which equation of state the result rests on; empty if on none."""
+        if not self.needs_eos:
+            return ""
+        elif self.given_eos is None:
+            return "-eos=snapshot"
+        else:
+            return f"-{self.given_eos.description}"
+
+    def _get_eos_kwargs(
+        self,
+    ) -> dict[str, typing.Any]:
+        if self.needs_eos:
+            return {"given_eos": self.given_eos}
+        else:
+            return {}
 
     def _warn_about_bad_values(
         self,
@@ -85,7 +108,7 @@ class RegisteredField:
         """
         if self.field_loader_fn is None:
             raise ValueError(f"`{self.name}` does not support whole-domain loading.")
-        loader_kwargs: dict[str, int | bool] = {"amr_level": amr_level}
+        loader_kwargs: dict[str, typing.Any] = {"amr_level": amr_level, **self._get_eos_kwargs()}
         if use_chunked_reader:
             loader_kwargs["use_chunked_reader"] = use_chunked_reader
         field = self.field_loader_fn(quokka_snapshot, **loader_kwargs)
@@ -106,7 +129,7 @@ class RegisteredField:
         """
         if self.amr_leaf_loader_fn is None:
             raise ValueError(f"`{self.name}` does not support AMR-leaf loading.")
-        amr_leaves = self.amr_leaf_loader_fn(quokka_snapshot)
+        amr_leaves = self.amr_leaf_loader_fn(quokka_snapshot, **self._get_eos_kwargs())
         if isinstance(amr_leaves, dict):
             grouped_values = [_comp_leaves.values for _comp_leaves in amr_leaves.values()]
         else:
@@ -140,6 +163,7 @@ class RegisteredField:
             quokka_snapshot,
             axis_to_slice=axis_to_slice,
             slice_coordinate=slice_coordinate,
+            **self._get_eos_kwargs(),
         )
         if isinstance(native_slice, dict):
             grouped_values = [_comp_values for _comp_values, _ in native_slice.values()]
@@ -288,6 +312,7 @@ REGISTERED_FIELD_LOOKUP = {
             ),
             amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_plasma_beta_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_plasma_beta_native_slice,
+            needs_eos=True,
         ),
         RegisteredField(
             name="pressure",
@@ -299,6 +324,7 @@ REGISTERED_FIELD_LOOKUP = {
             ),
             amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_pressure_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_pressure_native_slice,
+            needs_eos=True,
         ),
         RegisteredField(
             name="velocity_divergence",
@@ -387,8 +413,47 @@ REGISTERED_FIELD_LOOKUP = {
 }
 
 ##
+## === LOOKUP
+##
+
+
+def get_registered_field(
+    *,
+    field_name: str,
+    given_eos: equation_of_state.EquationOfState | None,
+) -> RegisteredField:
+    """Return the registered field; `given_eos` is for snapshots that do not store their equation of state."""
+    registered_field = REGISTERED_FIELD_LOOKUP[field_name]
+    if registered_field.needs_eos:
+        return dataclasses.replace(
+            registered_field,
+            given_eos=given_eos,
+        )
+    else:
+        return registered_field
+
+
+##
 ## === VALIDATION
 ##
+
+
+def validate_given_eos_is_needed(
+    *,
+    field_names: list[str] | tuple[str, ...],
+    given_eos: equation_of_state.EquationOfState | None,
+) -> None:
+    """Raise if an equation of state was given, but none of the fields depends on it. Assumes `field_names` are
+    already known-registered (see `validate_fields`)."""
+    if (given_eos is not None) and not any(REGISTERED_FIELD_LOOKUP[_name].needs_eos for _name in field_names):
+        field_names_with_eos = sorted(
+            registered_field.name for registered_field in REGISTERED_FIELD_LOOKUP.values()
+            if registered_field.needs_eos
+        )
+        raise ValueError(
+            f"{given_eos.description} was given, but {sorted(field_names)} do not depend on the equation of state;"
+            f" only these fields do: {field_names_with_eos}.",
+        )
 
 
 def get_field_type(

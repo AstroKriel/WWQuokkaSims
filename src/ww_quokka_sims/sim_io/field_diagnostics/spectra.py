@@ -142,7 +142,10 @@ class ComputeSpectra:
         *,
         padded_step_index_string: str,
     ) -> pathlib.Path:
-        settings_tag = name_output_files.make_settings_tag(amr_level=self.amr_level)
+        settings_tag = name_output_files.make_settings_tag(
+            amr_level=self.amr_level,
+            eos_tag=self.registered_field.eos_tag,
+        )
         return self.data_dir / f"{self.registered_field.name}-spectrum-index={padded_step_index_string}{settings_tag}.json"
 
     def _compute_spectrum(
@@ -376,7 +379,10 @@ class GenerateSpectra:
         )
         field_spectra = compute_spectra_pipeline.run()
         if field_spectra and self.save_figure:
-            settings_tag = name_output_files.make_settings_tag(amr_level=self.amr_level)
+            settings_tag = name_output_files.make_settings_tag(
+                amr_level=self.amr_level,
+                eos_tag=self.registered_field.eos_tag,
+            )
             for field_spectrum in field_spectra:
                 padded_step_index_string = field_spectrum.step_index.get_padded_string(
                     index_width=self.index_width,
