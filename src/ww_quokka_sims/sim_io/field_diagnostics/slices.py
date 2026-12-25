@@ -639,9 +639,12 @@ class GenerateFieldSlices:
         ## tagged by read mode so a native-slice run's cache is never silently reused as (or
         ## silently overwrites) a whole-domain run's, and vice versa
         if self.field_args.use_native_slice:
-            mode_tag = "-native_slice"
+            mode_tag = f"-native_slice{self.field_args.registered_field.eos_tag}"
         else:
-            mode_tag = name_output_files.make_settings_tag(amr_level=self.field_args.amr_level)
+            mode_tag = name_output_files.make_settings_tag(
+                amr_level=self.field_args.amr_level,
+                eos_tag=self.field_args.registered_field.eos_tag,
+            )
         return (
             f"{field_name}{comp_tag}-slice={axis_to_slice.axis_label}-index={padded_step_index_string}"
             f"{mode_tag}.npz"
@@ -655,10 +658,16 @@ class GenerateFieldSlices:
         field_name = self.field_args.registered_field.name
         if self.field_args.use_native_slice:
             field_tag = f"native_slice_{field_name}"
-            settings_tag = name_output_files.make_settings_tag(amr_level=None)
+            settings_tag = name_output_files.make_settings_tag(
+                amr_level=None,
+                eos_tag=self.field_args.registered_field.eos_tag,
+            )
         else:
             field_tag = field_name
-            settings_tag = name_output_files.make_settings_tag(amr_level=self.field_args.amr_level)
+            settings_tag = name_output_files.make_settings_tag(
+                amr_level=self.field_args.amr_level,
+                eos_tag=self.field_args.registered_field.eos_tag,
+            )
         if self.apply_log10_plot:
             field_tag = f"log10_{field_tag}"
         return f"{field_tag}-slice-index={padded_step_index_string}{settings_tag}.png"
@@ -1095,9 +1104,12 @@ def animate_saved_figures(
     amr_level: int = 0,
 ) -> None:
     """Stitch the saved slice figures of each field into a video, using only those made at `amr_level`."""
-    settings_tag = name_output_files.make_settings_tag(amr_level=amr_level)
-    figure_suffix = f"{settings_tag}.png"
     for field_name in fields_to_plot:
+        settings_tag = name_output_files.make_settings_tag(
+            amr_level=amr_level,
+            eos_tag=field_registry.REGISTERED_FIELD_LOOKUP[field_name].eos_tag,
+        )
+        figure_suffix = f"{settings_tag}.png"
         if apply_log10_plot:
             field_tag = f"log10_{field_name}"
         else:

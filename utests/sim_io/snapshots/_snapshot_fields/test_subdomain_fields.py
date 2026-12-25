@@ -32,7 +32,7 @@ from ww_quokka_sims.sim_io.snapshots._snapshot_readers.uniform_resolution import
 
 NUM_CELLS = 16
 NUM_BOX_CELLS = 8
-GAMMA = 1.4
+METADATA_TEXT = "eos: {backend: ideal, gamma: 1.4}"
 
 
 def create_sarray_lookup(
@@ -89,6 +89,7 @@ class TestLoadSubdomainFields(unittest.TestCase):
             snapshot_dir=snapshot_dir,
             sarray_lookup=sarray_lookup,
             num_box_cells=NUM_BOX_CELLS,
+            metadata_text=METADATA_TEXT,
         )
         return load_snapshot.QuokkaSnapshot(
             snapshot_dir=snapshot_dir,
@@ -104,7 +105,7 @@ class TestLoadSubdomainFields(unittest.TestCase):
             rho_sarray_3d = field_models.extract_3d_sarray(snapshot.load_3d_density_sfield())
             v_varray_3d = field_models.extract_3d_varray(snapshot.compute_velocity_vfield())
             b_varray_3d = field_models.extract_3d_varray(snapshot.load_3d_magnetic_vfield())
-            p_sarray_3d = field_models.extract_3d_sarray(snapshot.compute_pressure_sfield(gamma=GAMMA))
+            p_sarray_3d = field_models.extract_3d_sarray(snapshot.compute_pressure_sfield())
             for cell_range in (
                 ## some planes: aligned with the boxes, inside them, and across their edges
                 (slice(0, 8), whole, whole),
@@ -117,7 +118,6 @@ class TestLoadSubdomainFields(unittest.TestCase):
                 with self.subTest(cell_range=cell_range):
                     fields = snapshot.load_subdomain_fields(
                         subdomain_3d=create_subdomain(*cell_range, snapshot=snapshot),
-                        gamma=GAMMA,
                     )
                     assert fields.magnetic_vfield_3d is not None
                     assert fields.pressure_sfield_3d is not None
@@ -147,7 +147,7 @@ class TestLoadSubdomainFields(unittest.TestCase):
         subdomain_3d = create_subdomain(slice(3, 6), slice(0, 16), slice(0, 16), snapshot=snapshot)
         fields = snapshot.load_subdomain_fields(
             subdomain_3d=subdomain_3d,
-            gamma=None,
+            include_pressure=False,
         )
         numpy.testing.assert_array_equal(
             field_models.extract_3d_sarray(fields.density_sfield_3d),
@@ -165,9 +165,8 @@ class TestLoadSubdomainFields(unittest.TestCase):
         with snapshot:
             fields = snapshot.load_subdomain_fields(
                 subdomain_3d=create_subdomain(slice(0, 16), slice(0, 16), slice(0, 16), snapshot=snapshot),
-                gamma=GAMMA,
             )
-            p_sarray_3d = field_models.extract_3d_sarray(snapshot.compute_pressure_sfield(gamma=GAMMA))
+            p_sarray_3d = field_models.extract_3d_sarray(snapshot.compute_pressure_sfield())
         self.assertIsNone(fields.magnetic_vfield_3d)
         assert fields.pressure_sfield_3d is not None
         numpy.testing.assert_allclose(
@@ -184,11 +183,9 @@ class TestLoadSubdomainFields(unittest.TestCase):
             subdomain_3d = create_subdomain(slice(0, 8), slice(0, 16), slice(0, 16), snapshot=snapshot)
             double_fields = snapshot.load_subdomain_fields(
                 subdomain_3d=subdomain_3d,
-                gamma=GAMMA,
             )
             single_fields = snapshot.load_subdomain_fields(
                 subdomain_3d=subdomain_3d,
-                gamma=GAMMA,
                 dtype=numpy.float32,
             )
         for field_name in ("density_sfield_3d", "velocity_vfield_3d", "magnetic_vfield_3d", "pressure_sfield_3d"):
@@ -212,7 +209,6 @@ class TestLoadSubdomainFields(unittest.TestCase):
             with mock.patch.object(box_type, "get_data", autospec=True, side_effect=box_type.get_data) as get_data:
                 _ = snapshot.load_subdomain_fields(
                     subdomain_3d=create_subdomain(slice(9, 12), slice(0, 16), slice(0, 16), snapshot=snapshot),
-                    gamma=GAMMA,
                 )
             first_planes_read = {int(_call.args[0].get_global_startindex()[0]) for _call in get_data.call_args_list}
             self.assertEqual(first_planes_read, {8})
@@ -240,7 +236,7 @@ class TestLoadSubdomainFields(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "snapshot's own domain"):
             _ = snapshot.load_subdomain_fields(
                 subdomain_3d=subdomain_3d,
-                gamma=None,
+                include_pressure=False,
             )
 
     def test_rejects_bad_stored_values(
@@ -255,7 +251,7 @@ class TestLoadSubdomainFields(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     _ = snapshot.load_subdomain_fields(
                         subdomain_3d=subdomain_3d,
-                        gamma=None,
+                        include_pressure=False,
                     )
                 self.tmp_dir.cleanup()
 

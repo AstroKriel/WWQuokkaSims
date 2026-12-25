@@ -14,7 +14,6 @@ from jormi.ww_fields.uniform_grid.fields_3d import (
     field_models,
     field_operators,
 )
-from jormi.ww_validation import validate_types
 
 ## local
 ## direct-name import, not the usual module import: `_snapshot_fields/__init__.py`
@@ -291,18 +290,11 @@ class _DeriveMagneticFields:
     def compute_plasma_beta_sfield(
         self: FieldsProtocol,
         *,
-        gamma: float = 5.0 / 3.0,
         amr_level: int = 0,
         use_chunked_reader: bool = False,
     ) -> field_models.ScalarField_3D:
-        """Compute plasma beta: `beta = 2 p / |vec(b)|^2`. See `_load_3d_sarray` for `use_chunked_reader`."""
-        validate_types.ensure_finite_float(
-            param=gamma,
-            param_name="gamma",
-            allow_none=False,
-            require_positive=True,
-            allow_zero=False,
-        )
+        """Compute plasma beta: `beta = 2 p / |vec(b)|^2`. See `compute_pressure_sfield` for
+        where the pressure comes from, and `_load_3d_sarray` for `use_chunked_reader`."""
         energy_prefactor = 0.5
         e_mag_sfield_3d = self.compute_magnetic_energy_sfield(
             energy_prefactor=energy_prefactor,
@@ -310,7 +302,6 @@ class _DeriveMagneticFields:
             use_chunked_reader=use_chunked_reader,
         )
         pressure_sfield_3d = self.compute_pressure_sfield(
-            gamma=gamma,
             magnetic_energy_sfield_3d=e_mag_sfield_3d,
             amr_level=amr_level,
             use_chunked_reader=use_chunked_reader,
@@ -354,22 +345,12 @@ class _DeriveMagneticFields:
 
     def load_3d_plasma_beta_amr_leaves(
         self: FieldsProtocol,
-        *,
-        gamma: float = 5.0 / 3.0,
     ) -> read_fields.AMRLeaves:
         """Load plasma beta `beta = 2 p / |vec(b)|^2` at every leaf cell across the full AMR
         hierarchy."""
-        validate_types.ensure_finite_float(
-            param=gamma,
-            param_name="gamma",
-            allow_none=False,
-            require_positive=True,
-            allow_zero=False,
-        )
         energy_prefactor = 0.5
         magnetic_energy_leaves = self.load_3d_magnetic_energy_amr_leaves(energy_prefactor=energy_prefactor)
         pressure_leaves = self.load_3d_pressure_amr_leaves(
-            gamma=gamma,
             magnetic_energy_leaves=magnetic_energy_leaves,
         )
         native_values.ensure_consistent_leaf_ordering(
@@ -405,19 +386,11 @@ class _DeriveMagneticFields:
     def load_3d_plasma_beta_native_slice(
         self: FieldsProtocol,
         *,
-        gamma: float = 5.0 / 3.0,
         axis_to_slice: cartesian_axes.CartesianAxis_3D,
         slice_coordinate: float,
     ) -> tuple[numpy.ndarray, numpy.ndarray]:
         """Load plasma beta `beta = 2 p / |vec(b)|^2`, and its per-pixel native `dx`, on a
         genuine AMR-native slice."""
-        validate_types.ensure_finite_float(
-            param=gamma,
-            param_name="gamma",
-            allow_none=False,
-            require_positive=True,
-            allow_zero=False,
-        )
         energy_prefactor = 0.5
         magnetic_energy_sarray_2d, magnetic_energy_cell_width_2d = self.load_3d_magnetic_energy_native_slice(
             energy_prefactor=energy_prefactor,
@@ -425,7 +398,6 @@ class _DeriveMagneticFields:
             slice_coordinate=slice_coordinate,
         )
         pressure_sarray_2d, pressure_cell_width_2d = self.load_3d_pressure_native_slice(
-            gamma=gamma,
             axis_to_slice=axis_to_slice,
             slice_coordinate=slice_coordinate,
             magnetic_energy_native_slice=(magnetic_energy_sarray_2d, magnetic_energy_cell_width_2d),

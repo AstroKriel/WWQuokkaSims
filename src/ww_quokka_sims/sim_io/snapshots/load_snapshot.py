@@ -30,7 +30,7 @@ from jormi.ww_validation import validate_types
 
 ## local
 from . import _snapshot_fields
-from . import amr_box_layout, ensure_inputs, find_snapshots
+from . import amr_box_layout, ensure_inputs, equation_of_state, find_snapshots
 from ._snapshot_readers import amr_boxes
 from ._snapshot_readers.read_fields import AMRLeaves as AMRLeaves  # explicit re-export so pyright treats it as public API
 from ._snapshot_readers.read_fields import FieldKey as FieldKey  # explicit re-export so pyright treats it as public API
@@ -246,6 +246,24 @@ class QuokkaSnapshot(
         """Return `True` iff `field_key` exists in the snapshot."""
         available_keys = set(self._get_available_field_keys())
         return field_key in available_keys
+
+    ##
+    ## --- EQUATION OF STATE
+    ##
+
+    def _resolve_eos_for_pressure(
+        self,
+    ) -> equation_of_state.EquationOfState | None:
+        """
+        Return the stored equation of state to compute the pressure with, or `None` if the pressure itself is stored.
+
+        Raises if the snapshot stores neither. See `equation_of_state`.
+        """
+        gas_pressure_key = self._resolve_sfield_key(field_name="gas_pressure")
+        if self.is_field_key_available(field_key=gas_pressure_key):
+            return None
+        else:
+            return equation_of_state.read_stored_eos(snapshot_dir=self.snapshot_dir)
 
     ##
     ## --- RESOLVE FIELD

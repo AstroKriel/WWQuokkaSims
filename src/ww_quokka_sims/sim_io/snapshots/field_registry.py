@@ -45,6 +45,17 @@ class RegisteredField:
     field_loader_fn: collections_abc.Callable | None = None
     amr_leaf_loader_fn: collections_abc.Callable | None = None
     native_slice_loader_fn: collections_abc.Callable | None = None
+    needs_eos: bool = False
+
+    @property
+    def eos_tag(
+        self,
+    ) -> str:
+        """Part of an output file name that says where the equation of state came from; empty if none was used."""
+        if self.needs_eos:
+            return "-eos=snapshot"
+        else:
+            return ""
 
     def _warn_about_bad_values(
         self,
@@ -288,6 +299,7 @@ REGISTERED_FIELD_LOOKUP = {
             ),
             amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_plasma_beta_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_plasma_beta_native_slice,
+            needs_eos=True,
         ),
         RegisteredField(
             name="pressure",
@@ -299,6 +311,7 @@ REGISTERED_FIELD_LOOKUP = {
             ),
             amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_pressure_amr_leaves,
             native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_pressure_native_slice,
+            needs_eos=True,
         ),
         RegisteredField(
             name="velocity_divergence",

@@ -25,15 +25,33 @@ with load_snapshot.QuokkaSnapshot(snapshot_dir="<path/to/plt>") as snapshot:
             full_domain=full_domain,
             cell_range=(slice(0, 64), slice(0, full_domain.resolution[1]), slice(0, full_domain.resolution[2])),
         ),
-        gamma=5.0 / 3.0,
     )
 ```
 
-The result holds `density_sfield_3d`, `velocity_vfield_3d`, `magnetic_vfield_3d` and `pressure_sfield_3d`. Pass `gamma=None` to leave out the pressure, and `dtype=numpy.float32` to halve the memory. Only the boxes that touch the subdomain are read, one at a time.
+The result holds `density_sfield_3d`, `velocity_vfield_3d`, `magnetic_vfield_3d` and `pressure_sfield_3d`. Pass `include_pressure=False` to skip the pressure, and `dtype=numpy.float32` to halve the memory. Only the boxes that touch the subdomain are read, one at a time.
 
 > **Note:** only the base level is read, so a refined snapshot is seen at its base resolution.
 
 > **Note:** a box that crosses the edge between two processes is read whole by both, so reading is fastest when the subdomains are at least as thick as the boxes.
+
+### Pressure and plasma beta
+
+The pressure depends on the equation of state that the simulation was run with, which is never assumed. It comes from the first of these that is there:
+
+1. `gas_pressure`, which Quokka stores if it is listed in `derived_vars` of the param TOML file.
+2. The `eos` block of the snapshot's `metadata.yaml`, which Quokka stores since [quokka#2443](https://github.com/quokka-astro/quokka/pull/2443) (December 2026). An isothermal gas uses `density * cs_isothermal^2`.
+
+Without either, it stops with an error. The equation of state is only ever read from the snapshot, so for a snapshot that does not store one, add the values that the simulation was run with to its `metadata.yaml`. Every snapshot has its own file, so for a whole run:
+
+```bash
+for snapshot_dir in <path/to/run>/plt*/; do
+    echo 'eos: {backend: ideal, gamma: 1.4}' >> "${snapshot_dir}metadata.yaml"
+done
+```
+
+For an isothermal gas, add `eos: {backend: ideal, gamma: 1, cs_isothermal: <sound speed>}` instead.
+
+> **Note:** after a restart, Quokka can store the equation of state of the build that wrote the checkpoint ([quokka#2517](https://github.com/quokka-astro/quokka/issues/2517)). This only matters if it was changed between the two builds; `gas_pressure` is not affected. If so, correct `metadata.yaml`, and rerun with `--overwrite`, since saved results are not checked against it.
 
 ## License
 

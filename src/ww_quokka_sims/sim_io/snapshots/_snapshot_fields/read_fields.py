@@ -74,6 +74,10 @@ YT_SFIELD_KEYS: dict[str, dict[str, typing.Any]] = {
         "key": ("boxlib", "gasEnergy"),
         "description": "Total energy density: e_tot = e_int + e_kin + e_mag",
     },
+    "gas_pressure": {
+        "key": ("boxlib", "gas_pressure"),
+        "description": "Thermal pressure, computed by the code with the equation of state it ran with",
+    },
     "magnetic_divergence": {
         "key": ("boxlib", "magnetic_divergence"),
         "description": "Magnetic divergence: div(b) computed on the code's native staggered mesh",

@@ -163,13 +163,17 @@ class TestMakeSettingsTag(unittest.TestCase):
         self,
     ):
         self.assertEqual(
-            name_output_files.make_settings_tag(amr_level=0),
+            name_output_files.make_settings_tag(
+                amr_level=0,
+                eos_tag="",
+            ),
             "-amr_level=0",
         )
         self.assertEqual(
             name_output_files.make_settings_tag(
                 amr_level=2,
                 num_bins=30,
+                eos_tag="",
             ),
             "-amr_level=2-num_bins=30",
         )
@@ -177,10 +181,17 @@ class TestMakeSettingsTag(unittest.TestCase):
             name_output_files.make_settings_tag(
                 amr_level=None,
                 num_bins=30,
+                eos_tag="",
             ),
             "-num_bins=30",
         )
-        self.assertEqual(name_output_files.make_settings_tag(amr_level=None), "")
+        self.assertEqual(
+            name_output_files.make_settings_tag(
+                amr_level=None,
+                eos_tag="-eos=snapshot",
+            ),
+            "-eos=snapshot",
+        )
 
 
 class TestSavedResults_SettingsChanged(unittest.TestCase):

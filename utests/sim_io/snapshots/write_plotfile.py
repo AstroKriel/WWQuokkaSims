@@ -37,6 +37,7 @@ def write_plotfile(
     snapshot_dir: pathlib.Path,
     sarray_lookup: dict[str, numpy.ndarray],
     num_box_cells: int,
+    metadata_text: str = "{}",
 ) -> None:
     """Write a unigrid Quokka plotfile on the unit cube, with the domain cut into cubic boxes."""
     num_cells = next(iter(sarray_lookup.values())).shape[0]
@@ -102,7 +103,7 @@ def write_plotfile(
             header_lines.append(f"{index * cell_width!r} {(index + num_box_cells) * cell_width!r}")
     header_lines.append("Level_0/Cell")
     (snapshot_dir / "Header").write_text("\n".join(header_lines) + "\n")
-    (snapshot_dir / "metadata.yaml").write_text("{}\n")
+    (snapshot_dir / "metadata.yaml").write_text(f"{metadata_text}\n")
 
 
 ## } MODULE
