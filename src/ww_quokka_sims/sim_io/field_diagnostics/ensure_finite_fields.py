@@ -27,7 +27,7 @@ def ensure_finite_field(
         raise ValueError(
             f"cannot compute the {result_name} of `{field_3d.field_name}`: {num_undefined} of {farray.size} values"
             " are NaN or infinite, so the result would not be meaningful. Find out why they are there, or choose"
-            " which cells to leave out in your own script.",
+            " which cells to exclude in your own script.",
         )
 
 

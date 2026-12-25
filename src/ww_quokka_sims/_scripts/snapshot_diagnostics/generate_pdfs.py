@@ -35,7 +35,7 @@ class DiagnosticPipeline:
         num_bins: int = 20,
         use_log10_bins: bool = False,
         weight_by_cell_volume: bool = False,
-        leave_out_undefined: bool = False,
+        exclude_undefined: bool = False,
     ):
         if field_comp_args.use_amr_leaves:
             field_registry.validate_fields(field_names=field_comp_args.fields)
@@ -60,7 +60,7 @@ class DiagnosticPipeline:
         self.num_bins = int(num_bins)
         self.use_log10_bins = use_log10_bins
         self.weight_by_cell_volume = weight_by_cell_volume
-        self.leave_out_undefined = leave_out_undefined
+        self.exclude_undefined = exclude_undefined
 
     def _pipeline(
         self,
@@ -87,7 +87,7 @@ class DiagnosticPipeline:
                 amr_level=self.amr_level,
                 use_amr_leaves=self.use_amr_leaves,
                 weight_by_cell_volume=self.weight_by_cell_volume,
-                leave_out_undefined=self.leave_out_undefined,
+                exclude_undefined=self.exclude_undefined,
             )
             generate_pdfs.run()
 
@@ -144,11 +144,11 @@ def main():
         ),
     )
     parser.add_argument(
-        "--leave-out-undefined",
+        "--exclude-undefined",
         action="store_true",
         default=False,
         help=(
-            "Leave out values with no place on the axis: NaN, infinite and, with --use-log10-bins, zero or negative."
+            "Exclude values with no place on the axis: NaN, infinite and, with --use-log10-bins, zero or negative."
             " The saved data records how many. Without this, such values stop the run (default: False)."
         ),
     )
@@ -160,7 +160,7 @@ def main():
         num_bins=user_args.num_bins,
         use_log10_bins=user_args.use_log10_bins,
         weight_by_cell_volume=user_args.weight_by_cell_volume,
-        leave_out_undefined=user_args.leave_out_undefined,
+        exclude_undefined=user_args.exclude_undefined,
     )
     diagnostic_pipeline.run()
 

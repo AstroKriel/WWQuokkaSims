@@ -138,7 +138,7 @@ def compute_ratio(
     if len(undefined_cells) > 0:
         raise ValueError(
             f"cannot compute `{result_name}` for {snapshot_dir}: in {region_name}, {undefined_cells[0]}."
-            " It has no value there. Leave those cells out, or check whether they were ever filled.",
+            " It has no value there. Exclude those cells, or check whether they were ever filled.",
         )
     num_infinite_cells = int(numpy.count_nonzero(denominator_is_zero))
     if num_infinite_cells > 0:
