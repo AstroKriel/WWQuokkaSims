@@ -22,7 +22,7 @@ from jormi.ww_fields.uniform_grid.fields_3d import (
 
 ## local
 from .._snapshot_readers.read_fields import AMRLeaves, FieldKey
-from .._snapshot_readers.uniform_resolution import expanded_boxes
+from .._snapshot_readers.uniform_resolution import expanded_boxes, slab_domain
 from .read_fields import HelmholtzKineticEnergy, LRUCache
 
 ##
@@ -225,6 +225,14 @@ class FieldsProtocol(typing.Protocol):
         *,
         field_name: str,
     ) -> bool:
+        ...
+
+    def _iterate_slab_pieces(
+        self,
+        *,
+        field_keys: tuple[FieldKey, ...],
+        planes: slice,
+    ) -> collections_abc.Iterator[slab_domain.SlabPiece]:
         ...
 
     def _iterate_expanded_boxes_of_vfield(
