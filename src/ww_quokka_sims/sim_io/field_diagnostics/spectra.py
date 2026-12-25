@@ -26,7 +26,7 @@ from jormi.ww_types import bounds_types
 from jormi.ww_validation import validate_arrays, validate_types
 
 ## local
-from ww_quokka_sims.sim_io.field_diagnostics import field_palettes, name_output_files
+from ww_quokka_sims.sim_io.field_diagnostics import ensure_finite_fields, field_palettes, name_output_files
 from ww_quokka_sims.sim_io.snapshots import (
     field_registry,
     find_snapshots,
@@ -160,6 +160,13 @@ class ComputeSpectra:
                 amr_level=self.amr_level,
                 use_chunked_reader=self.use_chunked_reader,
             )
+        try:
+            ensure_finite_fields.ensure_finite_field(
+                field_3d=field_3d,
+                result_name="power spectrum",
+            )
+        except ValueError as error:
+            raise ValueError(f"no spectrum from `{snapshot_dir}`: {error}") from error
         spectrum = compute_spectra.compute_isotropic_power_spectrum_field(field_3d)
         sim_time = field_3d.sim_time
         assert sim_time is not None
@@ -184,9 +191,13 @@ class ComputeSpectra:
             )
             padded_step_index_string = step_index.get_padded_string(index_width=self.index_width)
             data_path = self._get_data_path(padded_step_index_string=padded_step_index_string)
+            field_spectrum = None
             if (not self.overwrite) and data_path.exists():
                 field_spectrum = FieldSpectrum.load_from_file(file_path=data_path)
-            else:
+                if not numpy.any(numpy.isfinite(field_spectrum.log10_power_spectrum)):
+                    ## saved before undefined values stopped the run; computing it again explains the problem
+                    field_spectrum = None
+            if field_spectrum is None:
                 field_spectrum = self._compute_spectrum(
                     snapshot_dir=snapshot_dir,
                     step_index=step_index,
