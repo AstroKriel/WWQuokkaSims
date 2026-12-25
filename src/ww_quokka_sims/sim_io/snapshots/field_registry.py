@@ -46,6 +46,25 @@ class RegisteredField:
     amr_leaf_loader_fn: collections_abc.Callable | None = None
     native_slice_loader_fn: collections_abc.Callable | None = None
 
+    def _warn_about_bad_values(
+        self,
+        *grouped_values: numpy.ndarray,
+    ) -> None:
+        """Warn about NaNs, and about negatives in a field declared positive; the values are left as they are."""
+        num_nans = sum(int(numpy.count_nonzero(numpy.isnan(_values))) for _values in grouped_values)
+        problems: list[str] = []
+        if num_nans > 0:
+            problems.append(f"{num_nans} NaN value(s)")
+        if self.expected_properties.is_strictly_positive:
+            num_negatives = sum(int(numpy.count_nonzero(_values < 0)) for _values in grouped_values)
+            if num_negatives > 0:
+                problems.append(f"{num_negatives} negative value(s), though it cannot be negative")
+        if len(problems) > 0:
+            manage_log.log_outcome(
+                f"`{self.name}` holds {' and '.join(problems)}; check the simulation, and anything computed from it.",
+                status=manage_log.OutcomeStatus.WARNING,
+            )
+
     def load(
         self,
         *,
@@ -70,16 +89,7 @@ class RegisteredField:
         if use_chunked_reader:
             loader_kwargs["use_chunked_reader"] = use_chunked_reader
         field = self.field_loader_fn(quokka_snapshot, **loader_kwargs)
-        if self.expected_properties.is_strictly_positive:
-            sarray_3d = field_models.extract_3d_sarray(
-                sfield_3d=field,
-                param_name=f"<{self.name}_sfield_3d>",
-            )
-            if not numpy.all(sarray_3d >= 0):
-                manage_log.log_outcome(
-                    f"`{self.name}` is declared strictly positive but loaded values include negatives.",
-                    status=manage_log.OutcomeStatus.WARNING,
-                )
+        self._warn_about_bad_values(field.fdata.farray)
         return field
 
     def load_amr_leaves(
@@ -96,7 +106,13 @@ class RegisteredField:
         """
         if self.amr_leaf_loader_fn is None:
             raise ValueError(f"`{self.name}` does not support AMR-leaf loading.")
-        return self.amr_leaf_loader_fn(quokka_snapshot)
+        amr_leaves = self.amr_leaf_loader_fn(quokka_snapshot)
+        if isinstance(amr_leaves, dict):
+            grouped_values = [_comp_leaves.values for _comp_leaves in amr_leaves.values()]
+        else:
+            grouped_values = [amr_leaves.values]
+        self._warn_about_bad_values(*grouped_values)
+        return amr_leaves
 
     def load_native_slice(
         self,
@@ -120,11 +136,17 @@ class RegisteredField:
         """
         if self.native_slice_loader_fn is None:
             raise ValueError(f"`{self.name}` does not support native-slice loading.")
-        return self.native_slice_loader_fn(
+        native_slice = self.native_slice_loader_fn(
             quokka_snapshot,
             axis_to_slice=axis_to_slice,
             slice_coordinate=slice_coordinate,
         )
+        if isinstance(native_slice, dict):
+            grouped_values = [_comp_values for _comp_values, _ in native_slice.values()]
+        else:
+            grouped_values = [native_slice[0]]
+        self._warn_about_bad_values(*grouped_values)
+        return native_slice
 
 
 REGISTERED_FIELD_LOOKUP = {

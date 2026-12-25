@@ -123,6 +123,7 @@ class FieldsProtocol(typing.Protocol):
         *,
         field_keys: tuple[FieldKey, ...],
         derive_fn: collections_abc.Callable[[numpy.ndarray], numpy.ndarray],
+        ensure_inputs_fn: collections_abc.Callable[[numpy.ndarray], None] | None = None,
     ) -> AMRLeaves:
         ...
 
@@ -140,6 +141,7 @@ class FieldsProtocol(typing.Protocol):
         *,
         field_keys: tuple[FieldKey, ...],
         derive_fn: collections_abc.Callable[[numpy.ndarray], numpy.ndarray],
+        ensure_inputs_fn: collections_abc.Callable[[numpy.ndarray], None] | None = None,
         axis_to_slice: cartesian_axes.CartesianAxis_3D,
         slice_coordinate: float,
     ) -> tuple[numpy.ndarray, numpy.ndarray]:

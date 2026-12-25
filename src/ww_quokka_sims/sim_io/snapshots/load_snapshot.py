@@ -30,7 +30,7 @@ from jormi.ww_validation import validate_types
 
 ## local
 from . import _snapshot_fields
-from . import amr_box_layout, find_snapshots
+from . import amr_box_layout, ensure_inputs, find_snapshots
 from ._snapshot_readers import amr_boxes
 from ._snapshot_readers.read_fields import AMRLeaves as AMRLeaves  # explicit re-export so pyright treats it as public API
 from ._snapshot_readers.read_fields import FieldKey as FieldKey  # explicit re-export so pyright treats it as public API
@@ -410,20 +410,24 @@ class QuokkaSnapshot(
         *,
         field_keys: tuple[FieldKey, ...],
         derive_fn: collections_abc.Callable[[numpy.ndarray], numpy.ndarray],
+        ensure_inputs_fn: collections_abc.Callable[[numpy.ndarray], None] | None = None,
     ) -> AMRLeaves:
         """
         Derive a scalar field at every leaf cell, box-by-box, without ever holding a
         full-domain array: only the returned `AMRLeaves` is ever a full-hierarchy result.
-        See `native_values.load_amr_leaves_of_derived_field` for `derive_fn`.
+        See `native_values.load_amr_leaves_of_derived_field` for `derive_fn` and `ensure_inputs_fn`.
         """
         self._open_if_needed()
         assert self._yt_dataset is not None
-        amr_leaves = native_values.load_amr_leaves_of_derived_field(
-            yt_dataset=self._yt_dataset,
-            field_keys=field_keys,
-            derive_fn=derive_fn,
-        )
-        self._close_if_needed()
+        try:
+            amr_leaves = native_values.load_amr_leaves_of_derived_field(
+                yt_dataset=self._yt_dataset,
+                field_keys=field_keys,
+                derive_fn=derive_fn,
+                ensure_inputs_fn=ensure_inputs_fn,
+            )
+        finally:
+            self._close_if_needed()
         return amr_leaves
 
     def load_native_slice_sarray(
@@ -468,24 +472,28 @@ class QuokkaSnapshot(
         *,
         field_keys: tuple[FieldKey, ...],
         derive_fn: collections_abc.Callable[[numpy.ndarray], numpy.ndarray],
+        ensure_inputs_fn: collections_abc.Callable[[numpy.ndarray], None] | None = None,
         axis_to_slice: cartesian_axes.CartesianAxis_3D,
         slice_coordinate: float,
     ) -> tuple[numpy.ndarray, numpy.ndarray]:
         """
         Derive a scalar field on a genuine AMR-native slice. See
-        `native_slice.load_native_slice_of_derived_field` for `derive_fn`.
+        `native_slice.load_native_slice_of_derived_field` for `derive_fn` and `ensure_inputs_fn`.
         """
         self._open_if_needed()
         assert self._yt_dataset is not None
         slice_axis_index = cartesian_axes.get_axis_index(axis_to_slice)
-        sarray_2d, cell_width_2d = native_slice.load_native_slice_of_derived_field(
-            yt_dataset=self._yt_dataset,
-            field_keys=field_keys,
-            derive_fn=derive_fn,
-            slice_axis_index=slice_axis_index,
-            slice_coordinate=slice_coordinate,
-        )
-        self._close_if_needed()
+        try:
+            sarray_2d, cell_width_2d = native_slice.load_native_slice_of_derived_field(
+                yt_dataset=self._yt_dataset,
+                field_keys=field_keys,
+                derive_fn=derive_fn,
+                ensure_inputs_fn=ensure_inputs_fn,
+                slice_axis_index=slice_axis_index,
+                slice_coordinate=slice_coordinate,
+            )
+        finally:
+            self._close_if_needed()
         return sarray_2d, cell_width_2d
 
     def _iterate_subdomain_pieces(
@@ -608,6 +616,16 @@ class QuokkaSnapshot(
         ) -> numpy.ndarray:
             expanded_mom_varray = raw_expanded_farray[:3]
             expanded_rho_sarray = raw_expanded_farray[3]
+            ensure_inputs.ensure_physical_inputs(
+                farray_lookup={
+                    "density": expanded_rho_sarray,
+                    "momentum": expanded_mom_varray,
+                },
+                result_name="velocity",
+                definition="momentum / density",
+                region_name="one box and the cells around it",
+                snapshot_dir=self.snapshot_dir,
+            )
             return expanded_mom_varray / expanded_rho_sarray[numpy.newaxis, ...]
 
         yield from self._iterate_expanded_boxes_of_derived_vfield(

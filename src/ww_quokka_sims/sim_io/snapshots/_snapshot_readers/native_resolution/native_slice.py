@@ -154,6 +154,7 @@ def load_native_slice_of_derived_field(
     yt_dataset: typing.Any,
     field_keys: tuple[read_fields.FieldKey, ...],
     derive_fn: collections_abc.Callable[[numpy.ndarray], numpy.ndarray],
+    ensure_inputs_fn: collections_abc.Callable[[numpy.ndarray], None] | None = None,
     slice_axis_index: int,
     slice_coordinate: float,
 ) -> tuple[numpy.ndarray, numpy.ndarray]:
@@ -167,6 +168,8 @@ def load_native_slice_of_derived_field(
     aligned), and must return a same-shaped 2D array. `derive_fn` must be pointwise (no
     spatial derivative): neighbouring pixels can be sampled from different native
     resolutions, so there is no well-defined stencil between them.
+
+    `ensure_inputs_fn` receives the same stack, and raises if a value cannot be used.
     """
     native_slice_view = initialize_native_slice_view(
         yt_dataset=yt_dataset,
@@ -180,6 +183,8 @@ def load_native_slice_of_derived_field(
         ) for field_key in field_keys],
         axis=0,
     )
+    if ensure_inputs_fn is not None:
+        ensure_inputs_fn(raw_sarray_stack)
     derived_sarray_2d = derive_fn(raw_sarray_stack)
     cell_width_2d = load_cell_widths(
         native_slice_view=native_slice_view,

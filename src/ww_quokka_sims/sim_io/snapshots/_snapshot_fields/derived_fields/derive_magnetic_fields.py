@@ -8,7 +8,6 @@
 import numpy
 
 ## personal
-from jormi.ww_arrays import guard_nonfinite_values
 from jormi.ww_arrays.uniform_grid.farrays_3d import farray_operators
 from jormi.ww_fields import cartesian_axes
 from jormi.ww_fields.uniform_grid.fields_3d import (
@@ -22,7 +21,7 @@ from jormi.ww_validation import validate_types
 ## re-exports this file's own contents, so `from .. import fields_protocol` would need
 ## the package fully resolved while it is still mid-import -- a real circular dependency
 from ..fields_protocol import FieldsProtocol
-from ... import field_labels
+from ... import ensure_inputs, field_labels
 from ..._snapshot_readers import read_fields
 from ..._snapshot_readers.native_resolution import native_slice, native_values
 from ..._snapshot_readers.uniform_resolution import expanded_boxes
@@ -55,26 +54,17 @@ class _DeriveMagneticFields:
             sfield_3d=rho_sfield_3d,
             param_name="<rho_sfield_3d>",
         )
-        rho_has_zeros = guard_nonfinite_values.check_array_has_zero_values(
-            array=rho_sarray_3d,
-            param_name="<rho_sfield_3d>",
-            raise_error=False,
+        ensure_inputs.ensure_physical_inputs(
+            farray_lookup={
+                "density": rho_sarray_3d,
+                "magnetic": b_varray_3d,
+            },
+            result_name="alfven_velocity",
+            definition="magnetic / sqrt(density)",
+            region_name="the whole domain",
+            snapshot_dir=self.snapshot_dir,
         )
-        with guard_nonfinite_values.suppress_divide_and_invalid_warnings():
-            v_A_varray_3d = b_varray_3d / numpy.sqrt(rho_sarray_3d)[numpy.newaxis, ...]
-        if not rho_has_zeros:
-            ## warns if nonfinites arise from a source other than zero rho
-            guard_nonfinite_values.check_array_has_nonfinite_values(
-                array=v_A_varray_3d,
-                param_name="<v_A_vfield_3d>",
-                raise_error=False,
-            )
-        guard_nonfinite_values.zero_nonfinite_values_inplace(
-            array=v_A_varray_3d,
-            zero_nan=True,
-            zero_posinf=True,
-            zero_neginf=True,
-        )
+        v_A_varray_3d = b_varray_3d / numpy.sqrt(rho_sarray_3d)[numpy.newaxis, ...]
         uniform_grid_domain_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level)
         return field_models.VectorField_3D.from_3d_varray(
             varray_3d=v_A_varray_3d,
@@ -334,25 +324,24 @@ class _DeriveMagneticFields:
             param_name="<E_mag_sfield_3d>",
         )
         b_sq_sarray_3d = e_mag_sarray_3d / energy_prefactor
-        b_sq_has_zeros = guard_nonfinite_values.check_array_has_zero_values(
-            array=b_sq_sarray_3d,
-            param_name="<|b|^2>",
-            raise_error=False,
+        ensure_inputs.ensure_physical_inputs(
+            farray_lookup={
+                "pressure": p_sarray_3d,
+                "magnetic_energy": e_mag_sarray_3d,
+            },
+            result_name="plasma_beta",
+            definition="pressure / magnetic_energy",
+            region_name="the whole domain",
+            snapshot_dir=self.snapshot_dir,
         )
-        with guard_nonfinite_values.suppress_divide_and_invalid_warnings():
-            beta_sarray_3d = 2.0 * p_sarray_3d / b_sq_sarray_3d
-        if not b_sq_has_zeros:
-            ## warns if nonfinites arise from a source other than zero |b|^2
-            guard_nonfinite_values.check_array_has_nonfinite_values(
-                array=beta_sarray_3d,
-                param_name="<beta_sfield_3d>",
-                raise_error=False,
-            )
-        guard_nonfinite_values.zero_nonfinite_values_inplace(
-            array=beta_sarray_3d,
-            zero_nan=True,
-            zero_posinf=True,
-            zero_neginf=True,
+        beta_sarray_3d = ensure_inputs.compute_ratio(
+            numerator_farray=2.0 * p_sarray_3d,
+            denominator_farray=b_sq_sarray_3d,
+            result_name="plasma_beta",
+            denominator_name="the magnetic field",
+            zero_is_expected_if="part of the domain starts unmagnetised",
+            region_name="the whole domain",
+            snapshot_dir=self.snapshot_dir,
         )
         uniform_grid_domain_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level)
         return field_models.ScalarField_3D.from_3d_sarray(
@@ -388,24 +377,24 @@ class _DeriveMagneticFields:
             other_leaves=magnetic_energy_leaves,
         )
         b_sq_values = magnetic_energy_leaves.values / energy_prefactor
-        b_sq_has_zeros = guard_nonfinite_values.check_array_has_zero_values(
-            array=b_sq_values,
-            param_name="<|b|^2>",
-            raise_error=False,
+        ensure_inputs.ensure_physical_inputs(
+            farray_lookup={
+                "pressure": pressure_leaves.values,
+                "magnetic_energy": magnetic_energy_leaves.values,
+            },
+            result_name="plasma_beta",
+            definition="pressure / magnetic_energy",
+            region_name="the leaf cells",
+            snapshot_dir=self.snapshot_dir,
         )
-        with guard_nonfinite_values.suppress_divide_and_invalid_warnings():
-            beta_values = 2.0 * pressure_leaves.values / b_sq_values
-        if not b_sq_has_zeros:
-            guard_nonfinite_values.check_array_has_nonfinite_values(
-                array=beta_values,
-                param_name="<beta_leaves.values>",
-                raise_error=False,
-            )
-        guard_nonfinite_values.zero_nonfinite_values_inplace(
-            array=beta_values,
-            zero_nan=True,
-            zero_posinf=True,
-            zero_neginf=True,
+        beta_values = ensure_inputs.compute_ratio(
+            numerator_farray=2.0 * pressure_leaves.values,
+            denominator_farray=b_sq_values,
+            result_name="plasma_beta",
+            denominator_name="the magnetic field",
+            zero_is_expected_if="part of the domain starts unmagnetised",
+            region_name="the leaf cells",
+            snapshot_dir=self.snapshot_dir,
         )
         return read_fields.AMRLeaves(
             values=beta_values,
@@ -446,24 +435,24 @@ class _DeriveMagneticFields:
             other_cell_width_2d=magnetic_energy_cell_width_2d,
         )
         b_sq_sarray_2d = magnetic_energy_sarray_2d / energy_prefactor
-        b_sq_has_zeros = guard_nonfinite_values.check_array_has_zero_values(
-            array=b_sq_sarray_2d,
-            param_name="<|b|^2>",
-            raise_error=False,
+        ensure_inputs.ensure_physical_inputs(
+            farray_lookup={
+                "pressure": pressure_sarray_2d,
+                "magnetic_energy": magnetic_energy_sarray_2d,
+            },
+            result_name="plasma_beta",
+            definition="pressure / magnetic_energy",
+            region_name="the native slice",
+            snapshot_dir=self.snapshot_dir,
         )
-        with guard_nonfinite_values.suppress_divide_and_invalid_warnings():
-            beta_sarray_2d = 2.0 * pressure_sarray_2d / b_sq_sarray_2d
-        if not b_sq_has_zeros:
-            guard_nonfinite_values.check_array_has_nonfinite_values(
-                array=beta_sarray_2d,
-                param_name="<beta_sarray_2d>",
-                raise_error=False,
-            )
-        guard_nonfinite_values.zero_nonfinite_values_inplace(
-            array=beta_sarray_2d,
-            zero_nan=True,
-            zero_posinf=True,
-            zero_neginf=True,
+        beta_sarray_2d = ensure_inputs.compute_ratio(
+            numerator_farray=2.0 * pressure_sarray_2d,
+            denominator_farray=b_sq_sarray_2d,
+            result_name="plasma_beta",
+            denominator_name="the magnetic field",
+            zero_is_expected_if="part of the domain starts unmagnetised",
+            region_name="the native slice",
+            snapshot_dir=self.snapshot_dir,
         )
         return beta_sarray_2d, pressure_cell_width_2d
 
