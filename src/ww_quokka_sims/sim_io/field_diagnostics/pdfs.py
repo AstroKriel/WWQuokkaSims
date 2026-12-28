@@ -23,7 +23,7 @@ from jormi.ww_arrays import estimate_distributions
 from jormi.ww_fields import cartesian_axes
 from jormi.ww_fields.uniform_grid.fields_3d import field_models
 from jormi.ww_io import json_io, manage_io
-from jormi.ww_plots import (
+from saga import (
     add_color,
     annotate_panel,
     latex_labels,
@@ -728,7 +728,8 @@ class GeneratePDFs:
             estimated_pdf = field_pdf.get_estimated_pdf(comp_index=comp_index)
             plot_data.plot_pdf(
                 panel=panel,
-                estimated_pdf=estimated_pdf,
+                bin_edges=estimated_pdf.bin_edges,
+                densities=estimated_pdf.densities,
                 color=color,
             )
 

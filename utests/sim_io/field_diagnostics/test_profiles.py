@@ -14,7 +14,7 @@ import numpy
 
 ## personal
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_plots import latex_labels
+from saga import latex_labels
 
 ## local
 from ww_quokka_sims.sim_io.field_diagnostics import profiles

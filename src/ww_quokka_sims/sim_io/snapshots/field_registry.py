@@ -18,7 +18,7 @@ import numpy
 from huginn import manage_log
 from jormi.ww_fields import cartesian_axes
 from jormi.ww_fields.uniform_grid.fields_3d import field_models
-from jormi.ww_plots import latex_labels
+from saga import latex_labels
 
 ## local
 from ww_quokka_sims.sim_io.snapshots import field_labels, load_snapshot
