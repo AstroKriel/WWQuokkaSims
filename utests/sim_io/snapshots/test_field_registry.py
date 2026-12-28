@@ -15,11 +15,11 @@ from collections import abc as collections_abc
 import numpy
 
 ## personal
+from heimdall import bounds_types
 from huginn import manage_log
 from jormi.ww_fields import cartesian_axes
 from jormi.ww_fields.uniform_grid.fields_3d import domain_models, field_models
 from jormi.ww_plots import latex_labels
-from jormi.ww_types import bounds_types
 
 ## local
 from ww_quokka_sims.sim_io.snapshots import field_labels, field_registry, load_snapshot

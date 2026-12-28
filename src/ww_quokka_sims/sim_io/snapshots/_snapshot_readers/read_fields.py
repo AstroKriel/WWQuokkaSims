@@ -12,8 +12,8 @@ import typing
 import numpy
 
 ## personal
+from heimdall import validate_arrays
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_validation import validate_arrays
 
 ##
 ## === DATA STRUCTURES

@@ -11,13 +11,13 @@ import dataclasses
 import numpy
 
 ## personal
+from heimdall import validate_types
 from jormi.ww_arrays.uniform_grid.farrays_3d import farray_operators
 from jormi.ww_fields import cartesian_axes
 from jormi.ww_fields.uniform_grid.fields_3d import (
     domain_models,
     field_models,
 )
-from jormi.ww_validation import validate_types
 
 ## local
 from .fields_protocol import FieldsProtocol

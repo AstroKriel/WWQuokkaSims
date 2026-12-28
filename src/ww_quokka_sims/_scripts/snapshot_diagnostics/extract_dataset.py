@@ -14,11 +14,11 @@ import typing
 import numpy
 
 ## personal
+from heimdall import validate_types
 from huginn import manage_log
 from jormi.ww_fields import cartesian_axes
 from jormi.ww_fields.uniform_grid.fields_3d import field_models
 from jormi.ww_fns import parallel_dispatch
-from jormi.ww_validation import validate_types
 
 ## local
 from ww_quokka_sims._scripts.snapshot_tools import cli

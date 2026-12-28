@@ -9,7 +9,7 @@ import enum
 import typing
 
 ## personal
-from jormi.ww_validation import validate_enums
+from heimdall import validate_enums
 
 ##
 ## === RECONSTRUCTION SCHEME

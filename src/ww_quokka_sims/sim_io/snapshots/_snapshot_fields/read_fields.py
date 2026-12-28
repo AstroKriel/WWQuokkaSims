@@ -10,8 +10,8 @@ import dataclasses
 import typing
 
 ## personal
+from heimdall import validate_types
 from jormi.ww_fields.uniform_grid.fields_3d import field_models
-from jormi.ww_validation import validate_types
 
 ## local
 from .._snapshot_readers import read_fields

@@ -5,7 +5,7 @@
 ##
 
 ## personal
-from jormi.ww_validation import validate_types
+from heimdall import validate_types
 
 ##
 ## === CONSTANTS
