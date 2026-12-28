@@ -20,7 +20,7 @@ from jormi.ww_fields import cartesian_axes
 from jormi.ww_fields.uniform_grid.fields_3d import domain_models, field_models
 from jormi.ww_fns import parallel_dispatch
 from jormi.ww_io import manage_io
-from jormi.ww_plots import (
+from saga import (
     add_color,
     annotate_panel,
     latex_labels,

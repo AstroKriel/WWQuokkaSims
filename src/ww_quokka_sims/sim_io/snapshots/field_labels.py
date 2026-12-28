@@ -5,7 +5,7 @@
 ##
 
 ## personal
-from jormi.ww_plots import latex_labels
+from saga import latex_labels
 
 ##
 ## === FIELD LABELS

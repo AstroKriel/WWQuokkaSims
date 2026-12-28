@@ -21,7 +21,7 @@ from heimdall import (
 from jormi.ww_arrays import guard_nonfinite_values
 from jormi.ww_fields.uniform_grid.fields_3d import compute_spectra
 from jormi.ww_io import json_io, manage_io
-from jormi.ww_plots import (
+from saga import (
     add_color,
     annotate_panel,
     latex_labels,
