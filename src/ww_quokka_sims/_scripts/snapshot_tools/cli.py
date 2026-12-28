@@ -10,10 +10,10 @@ import dataclasses
 import pathlib
 
 ## personal
+from heimdall import validate_types
 from jormi import ww_lists
 from jormi.ww_fields import cartesian_axes
 from jormi.ww_io import manage_io
-from jormi.ww_validation import validate_types
 
 ## local
 from ww_quokka_sims.sim_io.snapshots import field_registry, find_snapshots

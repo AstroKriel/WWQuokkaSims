@@ -12,8 +12,8 @@ import pathlib
 import numpy
 
 ## personal
+from heimdall import validate_types
 from jormi import ww_lists
-from jormi.ww_validation import validate_types
 
 ##
 ## === STEP INDEX

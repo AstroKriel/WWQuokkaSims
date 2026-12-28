@@ -13,6 +13,11 @@ import typing
 import numpy
 
 ## personal
+from heimdall import (
+    bounds_types,
+    validate_arrays,
+    validate_types,
+)
 from jormi.ww_arrays import guard_nonfinite_values
 from jormi.ww_fields.uniform_grid.fields_3d import compute_spectra
 from jormi.ww_io import json_io, manage_io
@@ -22,8 +27,6 @@ from jormi.ww_plots import (
     latex_labels,
     manage_figure,
 )
-from jormi.ww_types import bounds_types
-from jormi.ww_validation import validate_arrays, validate_types
 
 ## local
 from ww_quokka_sims.sim_io.field_diagnostics import (

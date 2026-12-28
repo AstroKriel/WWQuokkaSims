@@ -14,6 +14,7 @@ requires-python = ">=3.11"
 
 ## runtime dependencies (installed automatically with the package)
 dependencies = [
+  "heimdall[arrays]",
   "huginn",
   "imageio>=2.37.0",
   "jormi",
@@ -33,8 +34,9 @@ quokka-generate-time-series = "ww_quokka_sims._scripts.snapshot_diagnostics.gene
 quokka-inspect-snapshot = "ww_quokka_sims._scripts.snapshot_diagnostics.inspect_snapshot:main"
 
 [tool.uv.sources]
-huginn = { git = "https://github.com/AstroKriel/TerminalInterface.git", rev = "03b5b1a4bbee4771d985cd5d5de55309b5e18615" }
-jormi = { git = "https://github.com/AstroKriel/PythonHelpers.git", rev = "a0c5cfa853866ecac4a9e7e196a119b1f5d9f641" }
+heimdall = { git = "https://github.com/AstroKriel/TypeValidator.git", rev = "68c0ead12ef13a93c3d694cc50b9f5a1d51d98b1" }
+huginn = { git = "https://github.com/AstroKriel/TerminalInterface.git", rev = "56da50fcf4eb080bac26e5a5e4143a3d4a4b6ee0" }
+jormi = { git = "https://github.com/AstroKriel/PythonHelpers.git", rev = "d3926cd41969df0a7e4a5118a3f88bcb4f8bb288" }
 
 [dependency-groups]
 dev = [

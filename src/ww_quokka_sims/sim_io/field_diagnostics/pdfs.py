@@ -13,6 +13,11 @@ import typing
 import numpy
 
 ## personal
+from heimdall import (
+    bounds_types,
+    validate_arrays,
+    validate_types,
+)
 from huginn import manage_log
 from jormi.ww_arrays import estimate_distributions
 from jormi.ww_fields import cartesian_axes
@@ -25,8 +30,6 @@ from jormi.ww_plots import (
     manage_figure,
     plot_data,
 )
-from jormi.ww_types import bounds_types
-from jormi.ww_validation import validate_arrays, validate_types
 
 ## local
 from ww_quokka_sims.sim_io.field_diagnostics import check_saved_results, field_palettes, name_output_files

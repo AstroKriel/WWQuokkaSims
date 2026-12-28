@@ -8,6 +8,7 @@
 import numpy
 
 ## personal
+from heimdall import validate_types
 from jormi.ww_arrays.uniform_grid.farrays_3d import farray_operators
 from jormi.ww_fields import cartesian_axes
 from jormi.ww_fields.uniform_grid.fields_3d import (
@@ -15,7 +16,6 @@ from jormi.ww_fields.uniform_grid.fields_3d import (
     field_models,
     compute_fields,
 )
-from jormi.ww_validation import validate_types
 
 ## local
 ## direct-name import, not the usual module import: `_snapshot_fields/__init__.py`

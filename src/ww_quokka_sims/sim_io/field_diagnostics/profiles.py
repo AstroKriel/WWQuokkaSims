@@ -15,6 +15,11 @@ import numpy
 from numpy.typing import NDArray
 
 ## personal
+from heimdall import (
+    bounds_types,
+    validate_arrays,
+    validate_types,
+)
 from jormi.ww_fields import cartesian_axes
 from jormi.ww_fields.uniform_grid.fields_3d import domain_models, field_models
 from jormi.ww_io import json_io, manage_io
@@ -24,8 +29,6 @@ from jormi.ww_plots import (
     latex_labels,
     manage_figure,
 )
-from jormi.ww_types import bounds_types
-from jormi.ww_validation import validate_arrays, validate_types
 
 ## local
 from ww_quokka_sims.sim_io.field_diagnostics import check_saved_results, field_palettes, name_output_files
@@ -45,7 +48,7 @@ def _ensure_field_name(
     field_name: object,
 ) -> None:
     validate_types.ensure_nonempty_string(
-        param=field_name,  # pyright: ignore[reportArgumentType]
+        param=field_name,
         param_name="<field_name>",
     )
     if not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]*", str(field_name)):

@@ -9,9 +9,9 @@ import dataclasses
 import pathlib
 
 ## personal
+from heimdall import validate_types
 from huginn import manage_log
 from jormi.ww_io import manage_io
-from jormi.ww_validation import validate_types
 
 ## local
 from . import format_params

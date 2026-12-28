@@ -13,6 +13,7 @@ import typing
 import numpy
 
 ## personal
+from heimdall import bounds_types
 from huginn import manage_log
 from jormi.ww_arrays import guard_nonfinite_values
 from jormi.ww_fields import cartesian_axes
@@ -26,7 +27,6 @@ from jormi.ww_plots import (
     manage_figure,
     plot_data,
 )
-from jormi.ww_types import bounds_types
 
 ## local
 from ww_quokka_sims.sim_io.field_diagnostics import check_saved_results, field_palettes, name_output_files

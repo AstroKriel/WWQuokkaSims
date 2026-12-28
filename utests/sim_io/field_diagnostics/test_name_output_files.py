@@ -14,9 +14,9 @@ import unittest.mock
 import numpy
 
 ## personal
+from heimdall import bounds_types
 from jormi.ww_fields.uniform_grid.fields_3d import domain_models, field_models
 from jormi.ww_plots import manage_figure
-from jormi.ww_types import bounds_types
 
 ## local
 from ww_quokka_sims.sim_io.field_diagnostics import (
