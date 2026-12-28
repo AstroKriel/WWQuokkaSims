@@ -313,7 +313,7 @@ wheels = [
 [[package]]
 name = "jormi"
 version = "0.1.0"
-source = { git = "https://github.com/AstroKriel/PythonHelpers.git?rev=68bc247407f933c9cc8ab9c2ec545824a3a16e1d#68bc247407f933c9cc8ab9c2ec545824a3a16e1d" }
+source = { git = "https://github.com/AstroKriel/PythonHelpers.git?rev=d3926cd41969df0a7e4a5118a3f88bcb4f8bb288#d3926cd41969df0a7e4a5118a3f88bcb4f8bb288" }
 dependencies = [
     { name = "cmasher" },
     { name = "h5py" },
@@ -1148,7 +1148,7 @@ requires-dist = [
     { name = "heimdall", extras = ["arrays"], git = "https://github.com/AstroKriel/TypeValidator.git?rev=68c0ead12ef13a93c3d694cc50b9f5a1d51d98b1" },
     { name = "huginn", git = "https://github.com/AstroKriel/TerminalInterface.git?rev=56da50fcf4eb080bac26e5a5e4143a3d4a4b6ee0" },
     { name = "imageio", specifier = ">=2.37.0" },
-    { name = "jormi", git = "https://github.com/AstroKriel/PythonHelpers.git?rev=68bc247407f933c9cc8ab9c2ec545824a3a16e1d" },
+    { name = "jormi", git = "https://github.com/AstroKriel/PythonHelpers.git?rev=d3926cd41969df0a7e4a5118a3f88bcb4f8bb288" },
     { name = "numpy", specifier = ">=2.3.2" },
     { name = "pyyaml", specifier = ">=6.0.2" },
     { name = "yt", specifier = ">=4.4.1" },
