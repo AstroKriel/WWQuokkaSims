@@ -8,12 +8,12 @@
 import pathlib
 import tempfile
 import unittest
-import unittest.mock
 
 ## third-party
 import numpy
 
 ## personal
+from jormi.ww_arrays import bin_types
 from saga import latex_labels
 
 ## local
@@ -39,10 +39,10 @@ class TestEstimatePDF(unittest.TestCase):
             num_bins=4,
             use_log10_bins=False,
         )
-        self.assertEqual(len(pdf.bin_centers), 4)
+        self.assertEqual(pdf.bins.num_bins, 4)
         self.assertEqual(len(pdf.densities), 4)
-        self.assertAlmostEqual(float(pdf.bin_centers.min()), -1.0, places=6)
-        self.assertAlmostEqual(float(pdf.bin_centers.max()), 8.0, places=6)
+        self.assertAlmostEqual(pdf.bins.bounds.lower, -1.0, places=6)
+        self.assertAlmostEqual(pdf.bins.bounds.upper, 8.0, places=6)
 
     def test_log10_bins_span_the_range_in_log_space(
         self,
@@ -52,9 +52,9 @@ class TestEstimatePDF(unittest.TestCase):
             num_bins=4,
             use_log10_bins=True,
         )
-        self.assertEqual(len(pdf.bin_centers), 4)
-        self.assertAlmostEqual(float(pdf.bin_centers.min()), numpy.log10(1.0), places=6)
-        self.assertAlmostEqual(float(pdf.bin_centers.max()), numpy.log10(8.0), places=6)
+        self.assertEqual(pdf.bins.num_bins, 4)
+        self.assertAlmostEqual(pdf.bins.bounds.lower, numpy.log10(1.0), places=6)
+        self.assertAlmostEqual(pdf.bins.bounds.upper, numpy.log10(8.0), places=6)
 
     def test_log10_bins_reject_values_that_are_not_positive(
         self,
@@ -166,7 +166,7 @@ class TestExcludeUndefined(unittest.TestCase):
             weights=numpy.ones(5),
         )
         self.assertEqual(num_excluded, 2)
-        self.assertAlmostEqual(float(pdf.bin_centers.max()), 2.0, places=6)
+        self.assertAlmostEqual(pdf.bins.bounds.upper, 2.0, places=6)
 
     def test_the_two_choices_are_saved_under_different_names(
         self,
@@ -179,36 +179,24 @@ class TestExcludeUndefined(unittest.TestCase):
         }
         self.assertEqual(len(data_paths), 2)
 
-    def test_recomputes_a_saved_pdf_that_does_not_record_what_was_excluded(
+    def test_stops_at_a_saved_pdf_without_bin_edges_and_leaves_the_file_alone(
         self,
     ):
-        for num_values_excluded, should_recompute in ((None, True), ([0], False)):
-            with self.subTest(num_values_excluded=num_values_excluded):
-                saved_pdf = pdfs.FieldPDF(
-                    sim_time=0.25,
-                    step_index=self._STEP_INDEX,
-                    grouped_bin_centers=[numpy.array([0.0, 1.0])],
-                    grouped_densities=[numpy.array([-1.0, -2.0])],
-                    comp_latex_labels=[latex_labels.LatexLabel(content=r"\rho")],
-                    grouped_num_values_excluded=num_values_excluded,
-                )
-                with tempfile.TemporaryDirectory() as tmp_dir:
-                    pipeline = self._create_pipeline(
-                        exclude_undefined=False,
-                        snapshot_dirs=[pathlib.Path(tmp_dir) / "plt00003"],
-                        data_dir=pathlib.Path(tmp_dir),
-                    )
-                    saved_pdf.save_to_file(
-                        file_path=pipeline._get_data_path(padded_step_index_string="00003"),
-                    )
-                    with unittest.mock.patch.object(
-                            pipeline,
-                            "_compute_snapshot",
-                            return_value=saved_pdf,
-                    ) as mock_compute_snapshot:
-                        loaded_pdfs = pipeline.run()
-                self.assertEqual(mock_compute_snapshot.called, should_recompute)
-                self.assertEqual(loaded_pdfs[0].grouped_num_values_excluded, num_values_excluded)
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            pipeline = self._create_pipeline(
+                exclude_undefined=False,
+                snapshot_dirs=[pathlib.Path(tmp_dir) / "plt00003"],
+                data_dir=pathlib.Path(tmp_dir),
+            )
+            data_path = pipeline._get_data_path(padded_step_index_string="00003")
+            saved_text = (
+                '{"sim_time": 0.25, "step_index": 3, "use_log10_bins": true, "is_volume_weighted": false,'
+                ' "num_values_excluded": [0], "\\\\rho": {"log10_density": [-1.0, -2.0]}}'
+            )
+            data_path.write_text(saved_text)
+            with self.assertRaisesRegex(ValueError, "log10_bin_edges"):
+                pipeline.run()
+            self.assertEqual(data_path.read_text(), saved_text)
 
 
 class TestPDFDataRoundTrip(unittest.TestCase):
@@ -219,7 +207,8 @@ class TestPDFDataRoundTrip(unittest.TestCase):
         field_pdf = pdfs.FieldPDF(
             sim_time=0.25,
             step_index=find_snapshots.StepIndex.from_value(step_index_value=3),
-            grouped_bin_centers=[numpy.array([0.0, 1.0])],
+            grouped_bins=[bin_types.Bins(bin_edges=numpy.array([0.0, 1.0, 2.0]))],
+            grouped_num_values_excluded=[0],
             grouped_densities=[numpy.array([-1.0, -2.0])],
             comp_latex_labels=[latex_labels.LatexLabel(content=r"\rho")],
             is_volume_weighted=True,
@@ -231,31 +220,18 @@ class TestPDFDataRoundTrip(unittest.TestCase):
         self.assertTrue(loaded.is_volume_weighted)
         self.assertEqual(loaded.comp_latex_labels, field_pdf.comp_latex_labels)
 
-    def test_loads_files_written_before_the_volume_weighting_flag_existed(
+    def test_stops_at_files_without_bin_edges(
         self,
     ):
         with tempfile.TemporaryDirectory() as tmp_dir:
             file_path = pathlib.Path(tmp_dir) / "pdf.json"
             file_path.write_text(
-                '{"sim_time": 0.25, "step_index": 3, "use_log10_bins": false,'
-                ' "\\\\rho": {"bin_centers": [0.0, 1.0], "log10_density": [-1.0, -2.0]}}',
+                '{"sim_time": 0.25, "step_index": 3, "use_log10_bins": false, "is_volume_weighted": false,'
+                ' "num_values_excluded": [0],'
+                ' "\\\\rho": {"log10_density": [-1.0, -2.0]}}',
             )
-            loaded = pdfs.FieldPDF.load_from_file(file_path=file_path)
-        self.assertFalse(loaded.is_volume_weighted)
-        self.assertEqual([_label.content for _label in loaded.comp_latex_labels], [r"\rho"])
-
-    def test_loads_files_that_use_the_earlier_name_of_the_excluded_count(
-        self,
-    ):
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            file_path = pathlib.Path(tmp_dir) / "pdf.json"
-            file_path.write_text(
-                '{"sim_time": 0.25, "step_index": 3, "use_log10_bins": false, "num_values_left_out": [0],'
-                ' "\\\\rho": {"bin_centers": [0.0, 1.0], "log10_density": [-1.0, -2.0]}}',
-            )
-            loaded = pdfs.FieldPDF.load_from_file(file_path=file_path)
-        self.assertIsNone(loaded.grouped_num_values_excluded)
-        self.assertEqual([_label.content for _label in loaded.comp_latex_labels], [r"\rho"])
+            with self.assertRaisesRegex(ValueError, "`bin_edges`"):
+                pdfs.FieldPDF.load_from_file(file_path=file_path)
 
     def test_save_and_load_preserves_scalar_field_data(
         self,
@@ -263,7 +239,8 @@ class TestPDFDataRoundTrip(unittest.TestCase):
         field_pdf = pdfs.FieldPDF(
             sim_time=0.25,
             step_index=find_snapshots.StepIndex.from_value(step_index_value=3),
-            grouped_bin_centers=[numpy.array([0.0, 1.0, 2.0])],
+            grouped_bins=[bin_types.Bins(bin_edges=numpy.array([0.0, 1.0, 2.0, 3.0]))],
+            grouped_num_values_excluded=[0],
             grouped_densities=[numpy.array([-1.0, -2.0, -3.0])],
             comp_latex_labels=[latex_labels.LatexLabel(content=r"\rho")],
             use_log10_bins=True,
@@ -276,7 +253,10 @@ class TestPDFDataRoundTrip(unittest.TestCase):
         self.assertEqual(loaded.step_index, field_pdf.step_index)
         self.assertEqual(loaded.comp_latex_labels, field_pdf.comp_latex_labels)
         self.assertEqual(loaded.use_log10_bins, field_pdf.use_log10_bins)
-        numpy.testing.assert_array_equal(loaded.grouped_bin_centers[0], field_pdf.grouped_bin_centers[0])
+        numpy.testing.assert_array_equal(
+            loaded.grouped_bins[0].bin_edges,
+            field_pdf.grouped_bins[0].bin_edges,
+        )
         numpy.testing.assert_array_equal(loaded.grouped_densities[0], field_pdf.grouped_densities[0])
 
     def test_save_and_load_preserves_multi_component_data(
@@ -285,7 +265,11 @@ class TestPDFDataRoundTrip(unittest.TestCase):
         field_pdf = pdfs.FieldPDF(
             sim_time=0.5,
             step_index=find_snapshots.StepIndex.from_value(step_index_value=1),
-            grouped_bin_centers=[numpy.array([0.0, 1.0]), numpy.array([2.0, 3.0])],
+            grouped_bins=[
+                bin_types.Bins(bin_edges=numpy.array([0.0, 1.0, 2.0])),
+                bin_types.Bins(bin_edges=numpy.array([2.0, 3.0, 4.0])),
+            ],
+            grouped_num_values_excluded=[0, 0],
             grouped_densities=[
                 numpy.array([-1.0, -2.0]),
                 numpy.array([-3.0, -4.0]),
@@ -321,12 +305,13 @@ class TestFieldPDFAsEstimatedPDF(unittest.TestCase):
         field_pdf = pdfs.FieldPDF(
             sim_time=0.25,
             step_index=find_snapshots.StepIndex.from_value(step_index_value=3),
-            grouped_bin_centers=[estimated_pdf.bin_centers],
+            grouped_bins=[estimated_pdf.bins],
+            grouped_num_values_excluded=[0],
             grouped_densities=[estimated_pdf.log10_densities],
             comp_latex_labels=[latex_labels.LatexLabel(content=r"\rho")],
         )
         recovered_pdf = field_pdf.get_estimated_pdf(comp_index=0)
-        numpy.testing.assert_array_equal(recovered_pdf.bin_centers, estimated_pdf.bin_centers)
+        numpy.testing.assert_array_equal(recovered_pdf.bins.bin_edges, estimated_pdf.bins.bin_edges)
         numpy.testing.assert_allclose(recovered_pdf.densities, estimated_pdf.densities)
 
     def test_empty_bins_have_zero_density(
@@ -336,7 +321,8 @@ class TestFieldPDFAsEstimatedPDF(unittest.TestCase):
         field_pdf = pdfs.FieldPDF(
             sim_time=0.25,
             step_index=find_snapshots.StepIndex.from_value(step_index_value=3),
-            grouped_bin_centers=[numpy.array([0.0, 1.0, 2.0, 3.0])],
+            grouped_bins=[bin_types.Bins(bin_edges=numpy.array([0.0, 1.0, 2.0, 3.0, 4.0]))],
+            grouped_num_values_excluded=[0],
             grouped_densities=[numpy.array([log10_half, numpy.nan, log10_half, numpy.nan])],
             comp_latex_labels=[latex_labels.LatexLabel(content=r"\rho")],
         )
