@@ -287,7 +287,7 @@ wheels = [
 [[package]]
 name = "heimdall"
 version = "0.1.0"
-source = { git = "https://github.com/AstroKriel/TypeValidator.git?rev=68c0ead12ef13a93c3d694cc50b9f5a1d51d98b1#68c0ead12ef13a93c3d694cc50b9f5a1d51d98b1" }
+source = { git = "https://github.com/AstroKriel/TypeValidator.git?rev=0529890c8a3e9e11bc2d26561adabb5c88d61e9d#0529890c8a3e9e11bc2d26561adabb5c88d61e9d" }
 
 [package.optional-dependencies]
 arrays = [
@@ -297,7 +297,7 @@ arrays = [
 [[package]]
 name = "hlidskjalf"
 version = "0.1.0"
-source = { git = "https://github.com/AstroKriel/SceneRenderer.git?rev=67cbae4786c047f3cfb5e3b8d7974c9ec9da7afa#67cbae4786c047f3cfb5e3b8d7974c9ec9da7afa" }
+source = { git = "https://github.com/AstroKriel/SceneRenderer.git?rev=dd2c1eb0a96ce1de7e6c738274e2380157f75e38#dd2c1eb0a96ce1de7e6c738274e2380157f75e38" }
 dependencies = [
     { name = "heimdall", extra = ["arrays"] },
     { name = "matplotlib" },
@@ -309,7 +309,7 @@ dependencies = [
 [[package]]
 name = "huginn"
 version = "0.1.0"
-source = { git = "https://github.com/AstroKriel/TerminalInterface.git?rev=56da50fcf4eb080bac26e5a5e4143a3d4a4b6ee0#56da50fcf4eb080bac26e5a5e4143a3d4a4b6ee0" }
+source = { git = "https://github.com/AstroKriel/TerminalInterface.git?rev=4e86a4d7f95cfe19f1f9a22f551d37b4a241d7f2#4e86a4d7f95cfe19f1f9a22f551d37b4a241d7f2" }
 dependencies = [
     { name = "heimdall" },
     { name = "rich" },
@@ -340,7 +340,7 @@ wheels = [
 [[package]]
 name = "jormi"
 version = "0.1.0"
-source = { git = "https://github.com/AstroKriel/PythonHelpers.git?rev=d01591e3b5b203905c86c0124d4f4e0481205eb7#d01591e3b5b203905c86c0124d4f4e0481205eb7" }
+source = { git = "https://github.com/AstroKriel/PythonHelpers.git?rev=76ee82a1e09573af1b6929546ee0ed2a88c768a3#76ee82a1e09573af1b6929546ee0ed2a88c768a3" }
 dependencies = [
     { name = "h5py" },
     { name = "heimdall", extra = ["arrays"] },
@@ -1058,7 +1058,7 @@ wheels = [
 [[package]]
 name = "saga"
 version = "0.1.0"
-source = { git = "https://github.com/AstroKriel/FigureManager.git?rev=06398951c682aee92e910621a65ae8c6be0ebbe4#06398951c682aee92e910621a65ae8c6be0ebbe4" }
+source = { git = "https://github.com/AstroKriel/FigureManager.git?rev=7df55f3f90ce62130ac1bce296d79ccf14789ddd#7df55f3f90ce62130ac1bce296d79ccf14789ddd" }
 dependencies = [
     { name = "cmasher" },
     { name = "cycler" },
@@ -1227,13 +1227,13 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "heimdall", extras = ["arrays"], git = "https://github.com/AstroKriel/TypeValidator.git?rev=68c0ead12ef13a93c3d694cc50b9f5a1d51d98b1" },
-    { name = "huginn", git = "https://github.com/AstroKriel/TerminalInterface.git?rev=56da50fcf4eb080bac26e5a5e4143a3d4a4b6ee0" },
+    { name = "heimdall", extras = ["arrays"], git = "https://github.com/AstroKriel/TypeValidator.git?rev=0529890c8a3e9e11bc2d26561adabb5c88d61e9d" },
+    { name = "huginn", git = "https://github.com/AstroKriel/TerminalInterface.git?rev=4e86a4d7f95cfe19f1f9a22f551d37b4a241d7f2" },
     { name = "imageio", specifier = ">=2.37.0" },
-    { name = "jormi", git = "https://github.com/AstroKriel/PythonHelpers.git?rev=d01591e3b5b203905c86c0124d4f4e0481205eb7" },
+    { name = "jormi", git = "https://github.com/AstroKriel/PythonHelpers.git?rev=76ee82a1e09573af1b6929546ee0ed2a88c768a3" },
     { name = "numpy", specifier = ">=2.3.2" },
     { name = "pyyaml", specifier = ">=6.0.2" },
-    { name = "saga", git = "https://github.com/AstroKriel/FigureManager.git?rev=06398951c682aee92e910621a65ae8c6be0ebbe4" },
+    { name = "saga", git = "https://github.com/AstroKriel/FigureManager.git?rev=7df55f3f90ce62130ac1bce296d79ccf14789ddd" },
     { name = "yt", specifier = ">=4.4.1" },
 ]
 

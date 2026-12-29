@@ -144,7 +144,7 @@ class TestBadStates(unittest.TestCase):
         self,
     ):
         snapshot = self._open_snapshot(bad_value_lookup={"gasDensity": 0.0})
-        with self.assertRaisesRegex(ValueError, "cannot compute `alfven_velocity`.*`density` is zero"):
+        with self.assertRaisesRegex(ValueError, "(?s)cannot compute `alfven_velocity`.*`density` is zero"):
             _ = snapshot.compute_alfven_speed_vfield()
 
     def test_fields_that_do_not_need_density_ignore_it(

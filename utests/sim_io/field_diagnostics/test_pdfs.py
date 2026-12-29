@@ -150,7 +150,7 @@ class TestExcludeUndefined(unittest.TestCase):
         self,
     ):
         pipeline = self._create_pipeline(exclude_undefined=False)
-        with self.assertRaisesRegex(ValueError, "`density` at step 3.*2 of 5 values"):
+        with self.assertRaisesRegex(ValueError, "(?s)`density` at step 3.*2 of 5 values"):
             pipeline._estimate_comp_pdf(
                 sarray_3d=self._VALUES,
                 step_index=self._STEP_INDEX,
