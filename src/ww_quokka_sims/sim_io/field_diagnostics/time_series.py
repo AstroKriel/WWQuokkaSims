@@ -88,9 +88,17 @@ class TimePoint:
                 "latex_label",
             },
         )
+        value = float(data["value"])
+        value_is_finite = bool(numpy.isfinite(value))
+        if not value_is_finite:
+            raise ValueError(
+                f"cannot read the time point saved in {file_path}: its `value` is {value}, so it has no place in a time"
+                " series. The file must hold a finite `value`; compute it again (`--overwrite` on the command line),"
+                " which stops and says why if the field itself holds NaN or infinite values.",
+            )
         return cls(
             sim_time=float(data["sim_time"]),
-            value=float(data["value"]),
+            value=value,
             field_name=data["field_name"],
             statistic_name=data["statistic_name"],
             latex_label=latex_labels.LatexLabel(content=data["latex_label"]),
@@ -270,9 +278,6 @@ class GenerateTimeSeries:
                     pressure_source=pressure_source,
             ):
                 time_point = TimePoint.load_from_file(file_path=cache_path)
-                if not numpy.isfinite(time_point.value):
-                    ## saved before undefined values stopped the run; computing it again explains the problem
-                    time_point = None
             if time_point is not None:
                 time_points.append(time_point)
             else:

@@ -159,4 +159,58 @@ class TestTimePointRoundTrip(unittest.TestCase):
         self.assertEqual(loaded, time_point)
 
 
+class TestSavedTimePoints(unittest.TestCase):
+
+    def test_undefined_values_stop_unless_they_are_overwritten(
+        self,
+    ):
+        registered_field = field_registry.RegisteredField(
+            name="density",
+            latex_label=field_labels.DENSITY,
+            field_loader_fn=_stub_loader,
+            expected_properties=field_registry.ExpectedProperties(
+                pivot_value=None,
+                is_strictly_positive=True,
+            ),
+        )
+        field_statistic = time_series.FieldStatistic(
+            name="rms",
+            _compute_fn=lambda field_3d: 1.0,
+        )
+        for bad_value in (numpy.nan, numpy.inf):
+            with self.subTest(bad_value=bad_value), tempfile.TemporaryDirectory() as tmp_dir:
+                snapshot_dir = pathlib.Path(tmp_dir) / "plt00000"
+                generate_time_series, overwrite_time_series = [
+                    time_series.GenerateTimeSeries(
+                        snapshot_dirs=[snapshot_dir],
+                        registered_field=registered_field,
+                        field_statistic=field_statistic,
+                        data_dir=pathlib.Path(tmp_dir),
+                        figures_dir=pathlib.Path(tmp_dir),
+                        save_data=True,
+                        save_figure=False,
+                        num_workers=1,
+                        overwrite=_overwrite,
+                    ) for _overwrite in (False, True)
+                ]
+                cache_path = generate_time_series._get_cache_path(snapshot_dir=snapshot_dir)
+                cache_path.parent.mkdir(parents=True)
+                saved_time_point = time_series.TimePoint(
+                    sim_time=0.5,
+                    value=bad_value,
+                    field_name="density",
+                    statistic_name="rms",
+                    latex_label=latex_labels.LatexLabel(content=r"\mathrm{rms}\big(\rho\big)"),
+                )
+                saved_time_point.save_to_file(file_path=cache_path)
+                saved_text = cache_path.read_text()
+                with unittest.mock.patch.object(load_snapshot, "QuokkaSnapshot"):
+                    with self.assertRaisesRegex(ValueError, "must hold a finite `value`"):
+                        generate_time_series.run()
+                    self.assertEqual(cache_path.read_text(), saved_text)
+                    overwrite_time_series.run()
+                loaded_time_point = time_series.TimePoint.load_from_file(file_path=cache_path)
+                self.assertEqual(loaded_time_point.value, 1.0)
+
+
 ## } U-TEST
