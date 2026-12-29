@@ -35,10 +35,10 @@ quokka-generate-time-series = "ww_quokka_sims._scripts.snapshot_diagnostics.gene
 quokka-inspect-snapshot = "ww_quokka_sims._scripts.snapshot_diagnostics.inspect_snapshot:main"
 
 [tool.uv.sources]
-heimdall = { git = "https://github.com/AstroKriel/TypeValidator.git", rev = "68c0ead12ef13a93c3d694cc50b9f5a1d51d98b1" }
-huginn = { git = "https://github.com/AstroKriel/TerminalInterface.git", rev = "56da50fcf4eb080bac26e5a5e4143a3d4a4b6ee0" }
-jormi = { git = "https://github.com/AstroKriel/PythonHelpers.git", rev = "d01591e3b5b203905c86c0124d4f4e0481205eb7" }
-saga = { git = "https://github.com/AstroKriel/FigureManager.git", rev = "06398951c682aee92e910621a65ae8c6be0ebbe4" }
+heimdall = { git = "https://github.com/AstroKriel/TypeValidator.git", rev = "0529890c8a3e9e11bc2d26561adabb5c88d61e9d" }
+huginn = { git = "https://github.com/AstroKriel/TerminalInterface.git", rev = "838612d9f53bddfe75d6e42ccf711ba114d89c43" }
+jormi = { git = "https://github.com/AstroKriel/PythonHelpers.git", rev = "e47dfb4fd1f9d1627286e1bb8b23b1e2e20db425" }
+saga = { git = "https://github.com/AstroKriel/FigureManager.git", rev = "3dd91839aff3e780cf0a3534f9f215c5d4400094" }
 
 [dependency-groups]
 dev = [
