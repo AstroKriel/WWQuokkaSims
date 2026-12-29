@@ -894,11 +894,15 @@ class GenerateFieldSlices:
         figure_is_needed = self.save_figure and (
             self.overwrite or registered_field.needs_pressure or not figure_path.exists()
         )
-        comp_axes = self._find_comp_axes(
-            padded_step_index_string=padded_step_index_string,
-            data_dir=data_dir,
-            pressure_source=pressure_source,
-        )
+        if self.save_data and self.overwrite:
+            ## the saved data is about to be replaced, so whether it can be reused does not matter
+            comp_axes = None
+        else:
+            comp_axes = self._find_comp_axes(
+                padded_step_index_string=padded_step_index_string,
+                data_dir=data_dir,
+                pressure_source=pressure_source,
+            )
         data_is_complete = comp_axes is not None
         data_is_needed = self.save_data and (self.overwrite or not data_is_complete)
         if data_is_needed or figure_is_needed:

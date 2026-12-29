@@ -66,6 +66,8 @@ def can_reuse_saved_result(
 
     `pressure_source` comes from `RegisteredField.read_pressure_source`. It changes when the equation of state in
     the snapshot's metadata is corrected, and results saved before then must be computed again.
+
+    Raises if the snapshot gives a pressure source and the saved result does not record one.
     """
     if not file_path.exists():
         return False
@@ -73,16 +75,19 @@ def can_reuse_saved_result(
         return True
     else:
         saved_pressure_source = _load_pressure_source(file_path=file_path)
+        if saved_pressure_source is None:
+            raise ValueError(
+                f"cannot reuse the result saved in {file_path}: it depends on the pressure, but does not record what the"
+                f" pressure was computed from. The file must hold `{PRESSURE_SOURCE_KEY}`, which is `{pressure_source}`"
+                " for the snapshot as it is now. Add it if the result was computed that way, or compute the result again"
+                " (`--overwrite`, with `--save-data` where the command has it).",
+            )
         if saved_pressure_source == pressure_source:
             return True
         else:
-            if saved_pressure_source is None:
-                saved_text = "does not say what its pressure was computed from"
-            else:
-                saved_text = f"used `{saved_pressure_source}`"
             manage_log.log_outcome(
                 f"computing `{file_path.name}` again: the snapshot gives the pressure from `{pressure_source}`, but"
-                f" the saved copy {saved_text}.",
+                f" the saved copy used `{saved_pressure_source}`.",
                 status=manage_log.OutcomeStatus.WARNING,
             )
             return False

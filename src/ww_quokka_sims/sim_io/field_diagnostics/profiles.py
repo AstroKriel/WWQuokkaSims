@@ -694,13 +694,16 @@ class ComputeCompProfiles:
                 ) for axis_to_slice in self.axes_to_slice
             ]
             pressure_source = self.registered_field.read_pressure_source(snapshot_dir=snapshot_dir)
-            data_is_complete = all(
-                check_saved_results.can_reuse_saved_result(
-                    file_path=data_path,
-                    pressure_source=pressure_source,
-                ) for data_path in data_paths
-            )
-            if (not self.overwrite) and data_is_complete:
+            if self.overwrite:
+                can_reuse_data = False
+            else:
+                can_reuse_data = all(
+                    check_saved_results.can_reuse_saved_result(
+                        file_path=data_path,
+                        pressure_source=pressure_source,
+                    ) for data_path in data_paths
+                )
+            if can_reuse_data:
                 comp_profiles, _sim_time = self._load_snapshot_data(data_paths=data_paths)
             else:
                 comp_profiles = self._compute_snapshot(

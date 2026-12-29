@@ -65,6 +65,7 @@ def _make_shared_kwargs(
     snapshot_dir: pathlib.Path,
     data_dir: pathlib.Path,
     field_name: str,
+    overwrite: bool = False,
 ) -> dict[str, typing.Any]:
     return {
         "snapshot_dirs": [snapshot_dir],
@@ -73,6 +74,7 @@ def _make_shared_kwargs(
         "index_width": 5,
         "save_data": True,
         "data_dir": data_dir,
+        "overwrite": overwrite,
     }
 
 
@@ -107,6 +109,7 @@ def _save_time_series(
     snapshot_dir: pathlib.Path,
     data_dir: pathlib.Path,
     field_name: str,
+    overwrite: bool = False,
 ) -> None:
     time_series.GenerateTimeSeries(
         snapshot_dirs=[snapshot_dir],
@@ -120,6 +123,7 @@ def _save_time_series(
         save_data=True,
         save_figure=False,
         num_workers=1,
+        overwrite=overwrite,
     ).run()
 
 
@@ -128,6 +132,7 @@ def _save_slices(
     snapshot_dir: pathlib.Path,
     data_dir: pathlib.Path,
     field_name: str,
+    overwrite: bool = False,
     use_native_slice: bool = False,
 ) -> None:
     slices.generate_field_slices_in_serial(
@@ -141,6 +146,7 @@ def _save_slices(
         index_width=5,
         save_data=True,
         save_figure=False,
+        overwrite=overwrite,
         use_native_slice=use_native_slice,
     )
 
@@ -159,6 +165,7 @@ def _save_dataset(
     snapshot_dir: pathlib.Path,
     data_dir: pathlib.Path,
     field_name: str,
+    overwrite: bool = False,
 ) -> None:
     extract_dataset.extract_fields_in_serial(
         snapshot_tag=SNAPSHOT_TAG,
@@ -167,6 +174,7 @@ def _save_dataset(
         snapshot_dirs=[snapshot_dir],
         data_dir=data_dir,
         index_width=5,
+        overwrite=overwrite,
     )
 
 
@@ -194,6 +202,21 @@ def _load_saved(
         elif file_path.suffix == ".json":
             saved_lookup[file_path.name] = json.loads(file_path.read_text())
     return saved_lookup
+
+
+def _remove_recorded_sources(
+    *,
+    data_dir: pathlib.Path,
+) -> None:
+    for file_path in sorted(data_dir.rglob("*")):
+        if file_path.suffix == ".npz":
+            with numpy.load(file_path) as npz:
+                saved_arrays = {_key: npz[_key] for _key in npz.files if _key != "pressure_source"}
+            numpy.savez(file_path, **saved_arrays)
+        elif file_path.suffix == ".json":
+            saved_dict = json.loads(file_path.read_text())
+            saved_dict.pop("pressure_source", None)
+            file_path.write_text(json.dumps(saved_dict))
 
 
 def _get_recorded_source(
@@ -247,34 +270,36 @@ class TestSavedResults_PressureSource(unittest.TestCase):
                 self.assertEqual(saved_lookups[0].keys(), saved_lookups[1].keys())
                 self.assertNotEqual(saved_lookups[0], saved_lookups[1])
 
-    def test_results_without_a_source_are_computed_again(
+    def test_results_without_a_source_stop_unless_they_are_overwritten(
         self,
     ):
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            snapshot_dir = pathlib.Path(tmp_dir) / "plt00000"
-            data_dir = pathlib.Path(tmp_dir) / "data"
-            _write_snapshot(
-                snapshot_dir=snapshot_dir,
-                metadata_text="eos: {backend: ideal, gamma: 1.4}",
-            )
-            path_kwargs = {
-                "snapshot_dir": snapshot_dir,
-                "data_dir": data_dir,
-                "field_name": "pressure",
-            }
-            _save_spectrum(**path_kwargs)
-            expected_lookup = _load_saved(data_dir=data_dir)
-            file_name = next(iter(expected_lookup))
-            old_dict = {
-                _key: _value for _key, _value in expected_lookup[file_name].items() if _key != "pressure_source"
-            }
-            old_dict["sim_time"] = -1.0
-            (data_dir / file_name).write_text(json.dumps(old_dict))
-            _save_spectrum(**path_kwargs)
-            self.assertEqual(
-                _load_saved(data_dir=data_dir)[file_name]["sim_time"],
-                expected_lookup[file_name]["sim_time"],
-            )
+        for result_name, save_fn in SAVE_FN_LOOKUP.items():
+            with self.subTest(result_name=result_name), tempfile.TemporaryDirectory() as tmp_dir:
+                snapshot_dir = pathlib.Path(tmp_dir) / "plt00000"
+                data_dir = pathlib.Path(tmp_dir) / "data"
+                data_dir.mkdir()
+                _write_snapshot(
+                    snapshot_dir=snapshot_dir,
+                    metadata_text="eos: {backend: ideal, gamma: 1.4}",
+                )
+                path_kwargs = {
+                    "snapshot_dir": snapshot_dir,
+                    "data_dir": data_dir,
+                    "field_name": "pressure",
+                }
+                save_fn(**path_kwargs)
+                expected_lookup = _load_saved(data_dir=data_dir)
+                _remove_recorded_sources(data_dir=data_dir)
+                lookup_without_sources = _load_saved(data_dir=data_dir)
+                self.assertNotEqual(lookup_without_sources, expected_lookup)
+                with self.assertRaisesRegex(ValueError, "must hold `pressure_source`"):
+                    save_fn(**path_kwargs)
+                self.assertEqual(_load_saved(data_dir=data_dir), lookup_without_sources)
+                save_fn(
+                    **path_kwargs,
+                    overwrite=True,
+                )
+                self.assertEqual(_load_saved(data_dir=data_dir), expected_lookup)
 
     def test_results_with_the_same_source_are_reused(
         self,
