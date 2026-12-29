@@ -43,8 +43,7 @@ from ww_quokka_sims.sim_io.snapshots import (
 ## === PDF DATA
 ##
 
-## the saved JSON also holds one dictionary per component, keyed by its latex-label string, and a
-## pressure source where the field depends on the pressure
+## every other key in the saved JSON is a per-component latex-label string
 _REQUIRED_METADATA_KEYS: set[str] = {
     "sim_time",
     "step_index",
@@ -52,6 +51,8 @@ _REQUIRED_METADATA_KEYS: set[str] = {
     "is_volume_weighted",
     "num_values_excluded",
 }
+## the pressure source is only saved for a field that depends on the pressure
+_METADATA_KEYS: set[str] = _REQUIRED_METADATA_KEYS | {check_saved_results.PRESSURE_SOURCE_KEY}
 
 
 def _get_bin_edges_key(
@@ -64,24 +65,33 @@ def _get_bin_edges_key(
         return "bin_edges"
 
 
-def _find_comp_label_strings(
+def _ensure_file_holds_keys(
     *,
     input_dict: dict[str, typing.Any],
-) -> list[str]:
-    return [_key for _key, _value in input_dict.items() if isinstance(_value, dict)]
-
-
-def _find_missing_keys(
-    *,
-    input_dict: dict[str, typing.Any],
-) -> list[str]:
-    """Return the keys that a saved PDF needs and `input_dict` does not hold."""
-    missing_keys = sorted(_REQUIRED_METADATA_KEYS - input_dict.keys())
-    bin_edges_key = _get_bin_edges_key(use_log10_bins=bool(input_dict.get("use_log10_bins", False)))
-    for comp_label_string in _find_comp_label_strings(input_dict=input_dict):
-        if bin_edges_key not in input_dict[comp_label_string]:
-            missing_keys.append(f"{comp_label_string}: {bin_edges_key}")
-    return missing_keys
+    file_path: pathlib.Path,
+) -> None:
+    """Raise unless the saved JSON holds everything that a `FieldPDF` is made from."""
+    try:
+        validate_types.ensure_dict_has_keys(
+            param=input_dict,
+            required_keys=_REQUIRED_METADATA_KEYS,
+            param_name="<FieldPDF JSON>",
+        )
+        bin_edges_key = _get_bin_edges_key(use_log10_bins=bool(input_dict["use_log10_bins"]))
+        comp_label_strings = [_key for _key in input_dict if _key not in _METADATA_KEYS]
+        for comp_label_string in comp_label_strings:
+            validate_types.ensure_dict_has_keys(
+                param=input_dict[comp_label_string],
+                required_keys={bin_edges_key, "log10_density"},
+                param_name=f"<FieldPDF JSON>[{comp_label_string}]",
+            )
+    except (KeyError, TypeError, ValueError) as error:
+        raise ValueError(
+            f"cannot read the PDF saved in {file_path}: {error} The file must hold {sorted(_REQUIRED_METADATA_KEYS)} and,"
+            " for each component, the edges of its bins (`bin_edges`, or `log10_bin_edges` if `use_log10_bins` is"
+            " true; one more than there are bins) and its `log10_density`. Add what is missing, or compute the PDF"
+            " again (`--overwrite` on the command line).",
+        ) from error
 
 
 @dataclasses.dataclass(frozen=True)
@@ -186,18 +196,6 @@ class FieldPDF:
             verbose=False,
         )
 
-    @staticmethod
-    def find_missing_keys_in_file(
-        *,
-        file_path: pathlib.Path,
-    ) -> list[str]:
-        """Return the keys that `load_from_file` needs and the file does not hold; empty iff the file can be read."""
-        input_dict = json_io.load_json_file_as_dict(
-            file_path=file_path,
-            verbose=False,
-        )
-        return _find_missing_keys(input_dict=input_dict)
-
     @classmethod
     def load_from_file(
         cls,
@@ -208,16 +206,13 @@ class FieldPDF:
             file_path=file_path,
             verbose=False,
         )
-        missing_keys = _find_missing_keys(input_dict=input_dict)
-        keys_are_missing = len(missing_keys) > 0
-        if keys_are_missing:
-            raise ValueError(
-                f"cannot read the PDF saved in {file_path}: it does not hold {missing_keys}, so it was saved in another"
-                " format; compute it again from its snapshot.",
-            )
+        _ensure_file_holds_keys(
+            input_dict=input_dict,
+            file_path=file_path,
+        )
         sim_time = float(input_dict["sim_time"])
         step_index = find_snapshots.StepIndex.from_value(step_index_value=int(input_dict["step_index"]))
-        comp_label_strings = _find_comp_label_strings(input_dict=input_dict)
+        comp_label_strings = [_key for _key in input_dict if _key not in _METADATA_KEYS]
         use_log10_bins = bool(input_dict["use_log10_bins"])
         is_volume_weighted = bool(input_dict["is_volume_weighted"])
         bin_edges_key = _get_bin_edges_key(use_log10_bins=use_log10_bins)
@@ -660,15 +655,7 @@ class ComputePDFs:
                     file_path=data_path,
                     pressure_source=pressure_source,
             ):
-                missing_keys = FieldPDF.find_missing_keys_in_file(file_path=data_path)
-                keys_are_missing = len(missing_keys) > 0
-                if keys_are_missing:
-                    manage_log.log_outcome(
-                        f"computing `{data_path.name}` again: the saved copy does not hold {missing_keys}.",
-                        status=manage_log.OutcomeStatus.WARNING,
-                    )
-                else:
-                    field_pdf = FieldPDF.load_from_file(file_path=data_path)
+                field_pdf = FieldPDF.load_from_file(file_path=data_path)
             if field_pdf is None:
                 field_pdf = dataclasses.replace(
                     self._compute_snapshot(

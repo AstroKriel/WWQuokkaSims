@@ -8,7 +8,6 @@
 import pathlib
 import tempfile
 import unittest
-import unittest.mock
 
 ## third-party
 import numpy
@@ -180,39 +179,24 @@ class TestExcludeUndefined(unittest.TestCase):
         }
         self.assertEqual(len(data_paths), 2)
 
-    def test_reuses_a_saved_pdf_only_if_it_holds_its_bin_edges(
+    def test_stops_at_a_saved_pdf_without_bin_edges_and_leaves_the_file_alone(
         self,
     ):
-        saved_pdf = pdfs.FieldPDF(
-            sim_time=0.25,
-            step_index=self._STEP_INDEX,
-            grouped_bins=[bin_types.Bins(bin_edges=numpy.array([0.0, 1.0, 2.0]))],
-            grouped_densities=[numpy.array([-1.0, -2.0])],
-            grouped_num_values_excluded=[0],
-            comp_latex_labels=[latex_labels.LatexLabel(content=r"\rho")],
-            use_log10_bins=True,
-        )
-        for holds_bin_edges in (True, False):
-            with self.subTest(holds_bin_edges=holds_bin_edges):
-                with tempfile.TemporaryDirectory() as tmp_dir:
-                    pipeline = self._create_pipeline(
-                        exclude_undefined=False,
-                        snapshot_dirs=[pathlib.Path(tmp_dir) / "plt00003"],
-                        data_dir=pathlib.Path(tmp_dir),
-                    )
-                    data_path = pipeline._get_data_path(padded_step_index_string="00003")
-                    saved_pdf.save_to_file(file_path=data_path)
-                    if not holds_bin_edges:
-                        saved_text = data_path.read_text()
-                        data_path.write_text(saved_text.replace("log10_bin_edges", "log10_bin_centers"))
-                    with unittest.mock.patch.object(
-                            pipeline,
-                            "_compute_snapshot",
-                            return_value=saved_pdf,
-                    ) as mock_compute_snapshot:
-                        loaded_pdfs = pipeline.run()
-                self.assertEqual(mock_compute_snapshot.called, not holds_bin_edges)
-                self.assertEqual(len(loaded_pdfs), 1)
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            pipeline = self._create_pipeline(
+                exclude_undefined=False,
+                snapshot_dirs=[pathlib.Path(tmp_dir) / "plt00003"],
+                data_dir=pathlib.Path(tmp_dir),
+            )
+            data_path = pipeline._get_data_path(padded_step_index_string="00003")
+            saved_text = (
+                '{"sim_time": 0.25, "step_index": 3, "use_log10_bins": true, "is_volume_weighted": false,'
+                ' "num_values_excluded": [0], "\\\\rho": {"log10_density": [-1.0, -2.0]}}'
+            )
+            data_path.write_text(saved_text)
+            with self.assertRaisesRegex(ValueError, "log10_bin_edges"):
+                pipeline.run()
+            self.assertEqual(data_path.read_text(), saved_text)
 
 
 class TestPDFDataRoundTrip(unittest.TestCase):
@@ -236,7 +220,7 @@ class TestPDFDataRoundTrip(unittest.TestCase):
         self.assertTrue(loaded.is_volume_weighted)
         self.assertEqual(loaded.comp_latex_labels, field_pdf.comp_latex_labels)
 
-    def test_refuses_files_that_store_bin_centers(
+    def test_stops_at_files_without_bin_edges(
         self,
     ):
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -244,9 +228,9 @@ class TestPDFDataRoundTrip(unittest.TestCase):
             file_path.write_text(
                 '{"sim_time": 0.25, "step_index": 3, "use_log10_bins": false, "is_volume_weighted": false,'
                 ' "num_values_excluded": [0],'
-                ' "\\\\rho": {"bin_centers": [0.0, 1.0], "log10_density": [-1.0, -2.0]}}',
+                ' "\\\\rho": {"log10_density": [-1.0, -2.0]}}',
             )
-            with self.assertRaisesRegex(ValueError, "bin_edges"):
+            with self.assertRaisesRegex(ValueError, "`bin_edges`"):
                 pdfs.FieldPDF.load_from_file(file_path=file_path)
 
     def test_save_and_load_preserves_scalar_field_data(
