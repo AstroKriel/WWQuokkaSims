@@ -231,7 +231,7 @@ class TestSavedResults_SettingsChanged(unittest.TestCase):
                     amr_level=0,
                     num_bins=num_bins,
                 )
-                self.assertEqual(len(field_pdf.grouped_bin_centers[0]), num_bins)
+                self.assertEqual(field_pdf.grouped_bins[0].num_bins, num_bins)
 
     def test_time_point_of_another_level_is_recomputed(
         self,

@@ -19,7 +19,7 @@ from heimdall import (
     validate_types,
 )
 from huginn import manage_log
-from jormi.ww_arrays import estimate_distributions
+from jormi.ww_arrays import bin_types, estimate_distributions
 from jormi.ww_fields import cartesian_axes
 from jormi.ww_fields.uniform_grid.fields_3d import field_models
 from jormi.ww_io import json_io, manage_io
@@ -43,36 +43,67 @@ from ww_quokka_sims.sim_io.snapshots import (
 ## === PDF DATA
 ##
 
-## every other key in the saved JSON is a per-component latex-label string; optional keys may be
-## missing from files written before they existed
-_REQUIRED_METADATA_KEYS: set[str] = {"sim_time", "step_index", "use_log10_bins"}
-_METADATA_KEYS: set[str] = _REQUIRED_METADATA_KEYS | {
+## the saved JSON also holds one dictionary per component, keyed by its latex-label string, and a
+## pressure source where the field depends on the pressure
+_REQUIRED_METADATA_KEYS: set[str] = {
+    "sim_time",
+    "step_index",
+    "use_log10_bins",
     "is_volume_weighted",
     "num_values_excluded",
-    check_saved_results.PRESSURE_SOURCE_KEY,
-    "num_values_left_out",  # earlier name of `num_values_excluded`; ignored, so such a file is computed again
 }
+
+
+def _get_bin_edges_key(
+    *,
+    use_log10_bins: bool,
+) -> str:
+    if use_log10_bins:
+        return "log10_bin_edges"
+    else:
+        return "bin_edges"
+
+
+def _find_comp_label_strings(
+    *,
+    input_dict: dict[str, typing.Any],
+) -> list[str]:
+    return [_key for _key, _value in input_dict.items() if isinstance(_value, dict)]
+
+
+def _find_missing_keys(
+    *,
+    input_dict: dict[str, typing.Any],
+) -> list[str]:
+    """Return the keys that a saved PDF needs and `input_dict` does not hold."""
+    missing_keys = sorted(_REQUIRED_METADATA_KEYS - input_dict.keys())
+    bin_edges_key = _get_bin_edges_key(use_log10_bins=bool(input_dict.get("use_log10_bins", False)))
+    for comp_label_string in _find_comp_label_strings(input_dict=input_dict):
+        if bin_edges_key not in input_dict[comp_label_string]:
+            missing_keys.append(f"{comp_label_string}: {bin_edges_key}")
+    return missing_keys
 
 
 @dataclasses.dataclass(frozen=True)
 class FieldPDF:
     sim_time: float
     step_index: find_snapshots.StepIndex
-    grouped_bin_centers: list[numpy.ndarray]
+    grouped_bins: list[bin_types.Bins]
     grouped_densities: list[numpy.ndarray]
+    grouped_num_values_excluded: list[int]
     comp_latex_labels: list[latex_labels.LatexLabel]
     use_log10_bins: bool = False
     is_volume_weighted: bool = False
-    grouped_num_values_excluded: list[int] | None = None  # `None` if the file predates the count
     pressure_source: str | None = None
 
     def __post_init__(
         self,
     ) -> None:
         validate_types.ensure_sequence(
-            param=self.grouped_bin_centers,
+            param=self.grouped_bins,
             valid_seq_types=(list, tuple),
-            param_name="<grouped_bin_centers>",
+            valid_elem_types=bin_types.Bins,
+            param_name="<grouped_bins>",
             seq_length=len(self.comp_latex_labels),
         )
         validate_types.ensure_sequence(
@@ -81,14 +112,20 @@ class FieldPDF:
             param_name="<grouped_densities>",
             seq_length=len(self.comp_latex_labels),
         )
-        for (bin_centers, densities) in zip(self.grouped_bin_centers, self.grouped_densities):
-            validate_arrays.ensure_array(array=bin_centers)
+        validate_types.ensure_sequence(
+            param=self.grouped_num_values_excluded,
+            valid_seq_types=(list, tuple),
+            valid_elem_types=int,
+            param_name="<grouped_num_values_excluded>",
+            seq_length=len(self.comp_latex_labels),
+        )
+        for (bins, densities) in zip(self.grouped_bins, self.grouped_densities):
             validate_arrays.ensure_array(array=densities)
-            validate_arrays.ensure_1d(array=bin_centers)
             validate_arrays.ensure_1d(array=densities)
-            validate_arrays.ensure_same_shape(
-                array_a=bin_centers,
-                array_b=densities,
+            validate_arrays.ensure_shape(
+                array=densities,
+                param_name="<densities>",
+                expected_shape=(bins.num_bins, ),
             )
 
     @property
@@ -103,28 +140,21 @@ class FieldPDF:
     ) -> bool:
         return self.num_comps == 1
 
-    def get_pdf(
-        self,
-        *,
-        comp_index: int = 0,
-    ) -> tuple[numpy.ndarray, numpy.ndarray]:
-        if (comp_index < 0) or (comp_index >= self.num_comps):
-            raise IndexError(f"comp_index {comp_index} out of range [0, {self.num_comps - 1}]")
-        return self.grouped_bin_centers[comp_index], self.grouped_densities[comp_index]
-
     def get_estimated_pdf(
         self,
         *,
         comp_index: int = 0,
     ) -> estimate_distributions.EstimatedPDF:
         """The PDF of one component as a jormi `EstimatedPDF`; empty bins, stored as non-finite log10 densities, have zero density."""
-        bin_centers, log10_densities = self.get_pdf(comp_index=comp_index)
+        if (comp_index < 0) or (comp_index >= self.num_comps):
+            raise IndexError(f"comp_index {comp_index} out of range [0, {self.num_comps - 1}]")
+        log10_densities = self.grouped_densities[comp_index]
         filled_log10_densities = numpy.ma.filled(log10_densities, numpy.nan)
         density_is_nonzero = numpy.isfinite(filled_log10_densities)
         densities = numpy.zeros_like(filled_log10_densities, dtype=numpy.float64)
         densities[density_is_nonzero] = 10.0**filled_log10_densities[density_is_nonzero]
         return estimate_distributions.EstimatedPDF(
-            bin_centers=bin_centers,
+            bins=self.grouped_bins[comp_index],
             densities=densities,
         )
 
@@ -133,26 +163,21 @@ class FieldPDF:
         *,
         file_path: pathlib.Path,
     ) -> None:
-        if self.use_log10_bins:
-            bin_centers_key = "log10_bin_centers"
-        else:
-            bin_centers_key = "bin_centers"
+        bin_edges_key = _get_bin_edges_key(use_log10_bins=self.use_log10_bins)
         output_dict: dict = {
             "sim_time": self.sim_time,
             "step_index": self.step_index.value,
             "use_log10_bins": self.use_log10_bins,
             "is_volume_weighted": self.is_volume_weighted,
+            "num_values_excluded": self.grouped_num_values_excluded,
             **check_saved_results.make_pressure_source_entry(pressure_source=self.pressure_source),
         }
-        if self.grouped_num_values_excluded is not None:
-            output_dict["num_values_excluded"] = self.grouped_num_values_excluded
         for comp_index, comp_latex_label in enumerate(self.comp_latex_labels):
-            bin_centers, densities = self.get_pdf(comp_index=comp_index)
             output_dict[comp_latex_label.content] = {
-                bin_centers_key: bin_centers,
+                bin_edges_key: self.grouped_bins[comp_index].bin_edges,
                 ## masked entries default to `None` under plain `.tolist()`, not `nan`,
                 ## which reloads as an object-dtype array; fill explicitly instead
-                "log10_density": numpy.ma.filled(densities, numpy.nan),
+                "log10_density": numpy.ma.filled(self.grouped_densities[comp_index], numpy.nan),
             }
         json_io.save_dict_to_json_file(
             file_path=file_path,
@@ -160,6 +185,18 @@ class FieldPDF:
             overwrite=True,
             verbose=False,
         )
+
+    @staticmethod
+    def find_missing_keys_in_file(
+        *,
+        file_path: pathlib.Path,
+    ) -> list[str]:
+        """Return the keys that `load_from_file` needs and the file does not hold; empty iff the file can be read."""
+        input_dict = json_io.load_json_file_as_dict(
+            file_path=file_path,
+            verbose=False,
+        )
+        return _find_missing_keys(input_dict=input_dict)
 
     @classmethod
     def load_from_file(
@@ -171,22 +208,21 @@ class FieldPDF:
             file_path=file_path,
             verbose=False,
         )
-        validate_types.ensure_dict_has_keys(
-            param=input_dict,
-            required_keys=_REQUIRED_METADATA_KEYS,
-            param_name="<FieldPDF JSON>",
-        )
+        missing_keys = _find_missing_keys(input_dict=input_dict)
+        keys_are_missing = len(missing_keys) > 0
+        if keys_are_missing:
+            raise ValueError(
+                f"cannot read the PDF saved in {file_path}: it does not hold {missing_keys}, so it was saved in another"
+                " format; compute it again from its snapshot.",
+            )
         sim_time = float(input_dict["sim_time"])
         step_index = find_snapshots.StepIndex.from_value(step_index_value=int(input_dict["step_index"]))
-        comp_label_strings = [_key for _key in input_dict if _key not in _METADATA_KEYS]
+        comp_label_strings = _find_comp_label_strings(input_dict=input_dict)
         use_log10_bins = bool(input_dict["use_log10_bins"])
-        is_volume_weighted = bool(input_dict.get("is_volume_weighted", False))
-        if use_log10_bins:
-            bin_centers_key = "log10_bin_centers"
-        else:
-            bin_centers_key = "bin_centers"
-        grouped_bin_centers = [
-            numpy.array(input_dict[_comp_label_string][bin_centers_key])
+        is_volume_weighted = bool(input_dict["is_volume_weighted"])
+        bin_edges_key = _get_bin_edges_key(use_log10_bins=use_log10_bins)
+        grouped_bins = [
+            bin_types.Bins(bin_edges=numpy.array(input_dict[_comp_label_string][bin_edges_key]))
             for _comp_label_string in comp_label_strings
         ]
         grouped_densities = [
@@ -199,12 +235,12 @@ class FieldPDF:
         return cls(
             sim_time=sim_time,
             step_index=step_index,
-            grouped_bin_centers=grouped_bin_centers,
+            grouped_bins=grouped_bins,
             grouped_densities=grouped_densities,
+            grouped_num_values_excluded=input_dict["num_values_excluded"],
             comp_latex_labels=comp_latex_labels,
             use_log10_bins=use_log10_bins,
             is_volume_weighted=is_volume_weighted,
-            grouped_num_values_excluded=input_dict.get("num_values_excluded"),
             pressure_source=input_dict.get(check_saved_results.PRESSURE_SOURCE_KEY),
         )
 
@@ -226,7 +262,7 @@ def _make_data_tag(
     mode's cached output from colliding with (and being silently reused as) another mode's.
 
     The filename is a hint for humans browsing the directory, not the source of truth (it can
-    be renamed); the saved `use_log10_bins`/`is_volume_weighted` flags and `log10_bin_centers`
+    be renamed); the saved `use_log10_bins`/`is_volume_weighted` flags and `log10_bin_edges`
     key inside the file itself are what downstream code should actually check.
     """
     data_tag = registered_field.name
@@ -452,7 +488,7 @@ class ComputePDFs:
                 comp_axis=comp_name,
             ) for comp_name in comp_names
         ]
-        grouped_bin_centers: list[numpy.ndarray] = []
+        grouped_bins: list[bin_types.Bins] = []
         grouped_densities: list[numpy.ndarray] = []
         grouped_num_values_excluded: list[int] = []
         for comp_name in comp_names:
@@ -461,13 +497,13 @@ class ComputePDFs:
                 sarray_3d=sarray_3d,
                 step_index=step_index,
             )
-            grouped_bin_centers.append(pdf.bin_centers)
+            grouped_bins.append(pdf.bins)
             grouped_densities.append(pdf.log10_densities)
             grouped_num_values_excluded.append(num_excluded)
         return FieldPDF(
             sim_time=sim_time,
             step_index=step_index,
-            grouped_bin_centers=grouped_bin_centers,
+            grouped_bins=grouped_bins,
             grouped_densities=grouped_densities,
             grouped_num_values_excluded=grouped_num_values_excluded,
             comp_latex_labels=comp_latex_labels,
@@ -490,7 +526,7 @@ class ComputePDFs:
         return FieldPDF(
             sim_time=sim_time,
             step_index=step_index,
-            grouped_bin_centers=[pdf.bin_centers],
+            grouped_bins=[pdf.bins],
             grouped_densities=[pdf.log10_densities],
             grouped_num_values_excluded=[num_excluded],
             comp_latex_labels=[field_models.get_sfield_latex_label(sfield_3d=sfield_3d)],
@@ -513,7 +549,7 @@ class ComputePDFs:
         return FieldPDF(
             sim_time=sim_time,
             step_index=step_index,
-            grouped_bin_centers=[pdf.bin_centers],
+            grouped_bins=[pdf.bins],
             grouped_densities=[pdf.log10_densities],
             grouped_num_values_excluded=[num_excluded],
             comp_latex_labels=[self.registered_field.latex_label],
@@ -533,7 +569,7 @@ class ComputePDFs:
                 f"Vector field `{self.registered_field.name}` requires at least one component to plot; none provided.",
             )
         comp_names = sorted(self.comps_to_plot)
-        grouped_bin_centers: list[numpy.ndarray] = []
+        grouped_bins: list[bin_types.Bins] = []
         grouped_densities: list[numpy.ndarray] = []
         grouped_num_values_excluded: list[int] = []
         comp_latex_labels: list[latex_labels.LatexLabel] = []
@@ -545,7 +581,7 @@ class ComputePDFs:
                 step_index=step_index,
                 weights=leaf_weights,
             )
-            grouped_bin_centers.append(pdf.bin_centers)
+            grouped_bins.append(pdf.bins)
             grouped_densities.append(pdf.log10_densities)
             grouped_num_values_excluded.append(num_excluded)
             comp_latex_labels.append(
@@ -556,7 +592,7 @@ class ComputePDFs:
         return FieldPDF(
             sim_time=sim_time,
             step_index=step_index,
-            grouped_bin_centers=grouped_bin_centers,
+            grouped_bins=grouped_bins,
             grouped_densities=grouped_densities,
             grouped_num_values_excluded=grouped_num_values_excluded,
             comp_latex_labels=comp_latex_labels,
@@ -624,15 +660,15 @@ class ComputePDFs:
                     file_path=data_path,
                     pressure_source=pressure_source,
             ):
-                field_pdf = FieldPDF.load_from_file(file_path=data_path)
-                if field_pdf.grouped_num_values_excluded is None:
-                    ## saved before undefined values stopped the run, so it may silently be missing some
+                missing_keys = FieldPDF.find_missing_keys_in_file(file_path=data_path)
+                keys_are_missing = len(missing_keys) > 0
+                if keys_are_missing:
                     manage_log.log_outcome(
-                        f"computing `{data_path.name}` again: the saved copy does not say whether undefined values"
-                        " were excluded.",
+                        f"computing `{data_path.name}` again: the saved copy does not hold {missing_keys}.",
                         status=manage_log.OutcomeStatus.WARNING,
                     )
-                    field_pdf = None
+                else:
+                    field_pdf = FieldPDF.load_from_file(file_path=data_path)
             if field_pdf is None:
                 field_pdf = dataclasses.replace(
                     self._compute_snapshot(
@@ -728,7 +764,7 @@ class GeneratePDFs:
             estimated_pdf = field_pdf.get_estimated_pdf(comp_index=comp_index)
             plot_data.plot_pdf(
                 panel=panel,
-                bin_edges=estimated_pdf.bin_edges,
+                bin_edges=estimated_pdf.bins.bin_edges,
                 densities=estimated_pdf.densities,
                 color=color,
             )
