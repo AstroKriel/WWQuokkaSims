@@ -15,6 +15,7 @@ import numpy
 ## personal
 from heimdall import (
     bounds_types,
+    layer_errors,
     validate_arrays,
     validate_types,
 )
@@ -177,7 +178,12 @@ class ComputeSpectra:
                 result_name="power spectrum",
             )
         except ValueError as error:
-            raise ValueError(f"no spectrum from `{snapshot_dir}`: {error}") from error
+            raise ValueError(
+                layer_errors.add_context(
+                    context=f"no spectrum from `{snapshot_dir}`.",
+                    caused_by=error,
+                ),
+            ) from error
         spectrum = compute_spectra.compute_isotropic_power_spectrum_field(field_3d)
         sim_time = field_3d.sim_time
         assert sim_time is not None

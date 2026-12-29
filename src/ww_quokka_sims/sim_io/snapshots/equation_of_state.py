@@ -13,6 +13,9 @@ import typing
 ## third-party
 import yaml
 
+## personal
+from heimdall import layer_errors
+
 ##
 ## === CONSTANTS
 ##
@@ -143,7 +146,12 @@ def read_stored_eos(
     try:
         metadata = yaml.safe_load(metadata_text)
     except yaml.YAMLError as error:
-        raise ValueError(f"cannot read {metadata_path}: {' '.join(str(error).split())}") from error
+        raise ValueError(
+            layer_errors.add_context(
+                context=f"cannot read {metadata_path}.",
+                caused_by=error,
+            ),
+        ) from error
     if (not isinstance(metadata, dict)) or ("eos" not in metadata):
         raise ValueError(
             f"cannot compute the pressure for {snapshot_dir}: it stores neither `gas_pressure` nor, in {metadata_path},"
@@ -152,7 +160,12 @@ def read_stored_eos(
     try:
         return _parse_eos_block(metadata["eos"])
     except (TypeError, ValueError) as error:
-        raise ValueError(f"cannot use the equation of state stored in {metadata_path}: {error}") from error
+        raise ValueError(
+            layer_errors.add_context(
+                context=f"cannot use the equation of state stored in {metadata_path}.",
+                caused_by=error,
+            ),
+        ) from error
 
 
 ## } MODULE

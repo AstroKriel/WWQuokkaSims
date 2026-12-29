@@ -15,7 +15,11 @@ from collections import abc as collections_abc
 import numpy
 
 ## personal
-from heimdall import validate_arrays, validate_types
+from heimdall import (
+    layer_errors,
+    validate_arrays,
+    validate_types,
+)
 from jormi.ww_arrays import guard_nonfinite_values
 from jormi.ww_fields.uniform_grid.fields_3d import field_models
 from jormi.ww_fns import parallel_dispatch
@@ -237,7 +241,12 @@ class GenerateTimeSeries:
         try:
             statistic = time_point_args.field_statistic.compute_statistic(field_3d=field_3d)
         except ValueError as error:
-            raise ValueError(f"no time series from `{time_point_args.snapshot_dir}`: {error}") from error
+            raise ValueError(
+                layer_errors.add_context(
+                    context=f"no time series from `{time_point_args.snapshot_dir}`.",
+                    caused_by=error,
+                ),
+            ) from error
         sim_time = field_3d.sim_time
         validate_types.ensure_finite_float(
             param=sim_time,

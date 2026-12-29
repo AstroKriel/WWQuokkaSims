@@ -15,6 +15,7 @@ import numpy
 ## personal
 from heimdall import (
     bounds_types,
+    layer_errors,
     validate_arrays,
     validate_types,
 )
@@ -87,10 +88,15 @@ def _ensure_file_holds_keys(
             )
     except (KeyError, TypeError, ValueError) as error:
         raise ValueError(
-            f"cannot read the PDF saved in {file_path}: {error} The file must hold {sorted(_REQUIRED_METADATA_KEYS)} and,"
-            " for each component, the edges of its bins (`bin_edges`, or `log10_bin_edges` if `use_log10_bins` is"
-            " true; one more than there are bins) and its `log10_density`. Add what is missing, or compute the PDF"
-            " again (`--overwrite` on the command line).",
+            layer_errors.add_context(
+                context=(
+                    f"cannot read the PDF saved in {file_path}; the file must hold {sorted(_REQUIRED_METADATA_KEYS)}"
+                    " and, for each component, the edges of its bins (`bin_edges`, or `log10_bin_edges` if `use_log10_bins`"
+                    " is true; one more than there are bins) and its `log10_density`. Add what is missing, or compute the"
+                    " PDF again (`--overwrite` on the command line)."
+                ),
+                caused_by=error,
+            ),
         ) from error
 
 
@@ -450,7 +456,10 @@ class ComputePDFs:
             )
         except ValueError as error:
             raise ValueError(
-                f"no PDF of `{self.registered_field.name}` at step {step_index.value}: {error}",
+                layer_errors.add_context(
+                    context=f"no PDF of `{self.registered_field.name}` at step {step_index.value}.",
+                    caused_by=error,
+                ),
             ) from error
         return pdf, num_excluded
 

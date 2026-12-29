@@ -13,6 +13,7 @@ from collections import abc as collections_abc
 import numpy
 
 ## personal
+from heimdall import layer_errors
 from huginn import manage_log
 
 ##
@@ -106,10 +107,14 @@ def ensure_physical_inputs(
         _ensure_possible_values(farray_lookup)
     except ValueError as error:
         raise ValueError(
-            f"cannot compute `{result_name}` for {snapshot_dir}: in {region_name}, {error}"
-            f" `{result_name}` is `{definition}`, so it has no physical value there."
-            " Check whether the simulation or the reading of the snapshot produced these values;"
-            " earlier snapshots may be unaffected.",
+            layer_errors.add_context(
+                context=(
+                    f"cannot compute `{result_name}` for {snapshot_dir}, in {region_name}; it is `{definition}`,"
+                    " so it has no physical value where its inputs are impossible. Check whether the simulation or the"
+                    " reading of the snapshot produced these values; earlier snapshots may be unaffected."
+                ),
+                caused_by=error,
+            ),
         ) from error
 
 
