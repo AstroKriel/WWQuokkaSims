@@ -166,10 +166,7 @@ class TestMakeSettingsTag(unittest.TestCase):
     def test_names_every_setting_that_is_given(
         self,
     ):
-        self.assertEqual(
-            name_output_files.make_settings_tag(amr_level=0),
-            "-amr_level=0",
-        )
+        self.assertEqual(name_output_files.make_settings_tag(amr_level=0), "-amr_level=0")
         self.assertEqual(
             name_output_files.make_settings_tag(
                 amr_level=2,
@@ -184,10 +181,7 @@ class TestMakeSettingsTag(unittest.TestCase):
             ),
             "-num_bins=30",
         )
-        self.assertEqual(
-            name_output_files.make_settings_tag(amr_level=None),
-            "",
-        )
+        self.assertEqual(name_output_files.make_settings_tag(amr_level=None), "")
 
 
 class TestSavedResults_SettingsChanged(unittest.TestCase):

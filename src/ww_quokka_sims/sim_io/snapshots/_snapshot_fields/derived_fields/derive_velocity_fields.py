@@ -233,12 +233,7 @@ class _DeriveVelocityFields:
             ## `farray_operators.compute_varray_magnitude` requires a 3D-domain (4D total)
             ## varray; a native slice only has 2 spatial dims, so sum-of-squares is done
             ## directly instead
-            return numpy.sqrt(
-                numpy.sum(
-                    velocity_varray_2d**2,
-                    axis=0,
-                ),
-            )
+            return numpy.sqrt(numpy.sum(velocity_varray_2d**2, axis=0))
 
         def ensure_inputs_fn(
             raw_farray: numpy.ndarray,

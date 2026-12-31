@@ -49,10 +49,8 @@ def _find_overlap(
 ) -> tuple[slice, slice, slice] | None:
     """Find the cells of the full domain that both ranges hold; `None` if there are none."""
     overlap_0, overlap_1, overlap_2 = (
-        slice(
-            max(_box_slice.start, _subdomain_slice.start),
-            min(_box_slice.stop, _subdomain_slice.stop),
-        ) for _box_slice, _subdomain_slice in zip(box_range, subdomain_range, strict=True)
+        slice(max(_box_slice.start, _subdomain_slice.start), min(_box_slice.stop, _subdomain_slice.stop))
+        for _box_slice, _subdomain_slice in zip(box_range, subdomain_range, strict=True)
     )
     overlap = (overlap_0, overlap_1, overlap_2)
     if any(_slice.start >= _slice.stop for _slice in overlap):
@@ -67,10 +65,8 @@ def _shift_range(
 ) -> tuple[slice, slice, slice]:
     """Count the cells of `cell_range` from the first cell of `origin_range`, instead of that of the full domain."""
     shifted_0, shifted_1, shifted_2 = (
-        slice(
-            _slice.start - _origin_slice.start,
-            _slice.stop - _origin_slice.start,
-        ) for _slice, _origin_slice in zip(cell_range, origin_range, strict=True)
+        slice(_slice.start - _origin_slice.start, _slice.stop - _origin_slice.start)
+        for _slice, _origin_slice in zip(cell_range, origin_range, strict=True)
     )
     return (shifted_0, shifted_1, shifted_2)
 

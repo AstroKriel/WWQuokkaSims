@@ -255,12 +255,7 @@ class _DeriveMagneticFields:
         def derive_current_density_magnitude_fn(
             raw_sarray_stack: numpy.ndarray,
         ) -> numpy.ndarray:
-            return numpy.sqrt(
-                numpy.sum(
-                    raw_sarray_stack**2,
-                    axis=0,
-                ),
-            )
+            return numpy.sqrt(numpy.sum(raw_sarray_stack**2, axis=0))
 
         return self._load_native_slice_of_derived_field(
             field_keys=field_keys,

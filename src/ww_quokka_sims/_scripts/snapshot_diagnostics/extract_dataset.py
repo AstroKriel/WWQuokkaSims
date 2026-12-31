@@ -74,10 +74,7 @@ def _get_sim_time(
     sim_time = field.sim_time
     if (sim_time is None) or (not numpy.isfinite(sim_time)):
         msg = f"Invalid sim_time for field: {sim_time!r}."
-        manage_log.log_outcome(
-            msg,
-            status=manage_log.OutcomeStatus.ERROR,
-        )
+        manage_log.log_outcome(msg, status=manage_log.OutcomeStatus.ERROR)
         raise RuntimeError(msg)
     return float(sim_time)
 

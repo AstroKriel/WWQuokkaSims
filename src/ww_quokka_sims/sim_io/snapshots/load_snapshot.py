@@ -173,10 +173,7 @@ class QuokkaSnapshot(
         sim_time = self._sim_time
         if (sim_time is None) or not numpy.isfinite(sim_time):
             msg = f"invalid simulation time in {self.snapshot_dir}: {sim_time!r}."
-            manage_log.log_outcome(
-                msg,
-                status=manage_log.OutcomeStatus.ERROR,
-            )
+            manage_log.log_outcome(msg, status=manage_log.OutcomeStatus.ERROR)
             raise RuntimeError(msg)
         return float(sim_time)
 
@@ -193,10 +190,7 @@ class QuokkaSnapshot(
                 f"requested AMR level {amr_level} but {self.snapshot_dir} only has "
                 f"levels 0-{max_amr_level} (max_amr_level={max_amr_level})."
             )
-            manage_log.log_outcome(
-                msg,
-                status=manage_log.OutcomeStatus.ERROR,
-            )
+            manage_log.log_outcome(msg, status=manage_log.OutcomeStatus.ERROR)
             raise ValueError(msg)
 
     def _get_whole_domain_view(
@@ -296,10 +290,7 @@ class QuokkaSnapshot(
         if field_name not in _snapshot_fields.YT_SFIELD_KEYS:
             valid_string = ww_lists.format_list_as_quoted_string(list(_snapshot_fields.YT_SFIELD_KEYS.keys()))
             msg = f"unknown scalar field `{field_name}`; valid options: {valid_string}."
-            manage_log.log_outcome(
-                msg,
-                status=manage_log.OutcomeStatus.ERROR,
-            )
+            manage_log.log_outcome(msg, status=manage_log.OutcomeStatus.ERROR)
             raise KeyError(msg)
         return _snapshot_fields.YT_SFIELD_KEYS[field_name]["key"]
 
@@ -312,10 +303,7 @@ class QuokkaSnapshot(
         field_key = self._resolve_sfield_key(field_name=field_name)
         if not self.is_field_key_available(field_key=field_key):
             msg = f"scalar field `{field_name}` ({field_key[0]}:{field_key[1]}) not found; searched in {self.snapshot_dir}."
-            manage_log.log_outcome(
-                msg,
-                status=manage_log.OutcomeStatus.ERROR,
-            )
+            manage_log.log_outcome(msg, status=manage_log.OutcomeStatus.ERROR)
             raise KeyError(msg)
         return field_key
 
@@ -328,10 +316,7 @@ class QuokkaSnapshot(
         if field_name not in _snapshot_fields.YT_VFIELD_KEYS:
             valid_string = ww_lists.format_list_as_quoted_string(list(_snapshot_fields.YT_VFIELD_KEYS.keys()))
             msg = f"unknown vector field `{field_name}`; valid options: {valid_string}."
-            manage_log.log_outcome(
-                msg,
-                status=manage_log.OutcomeStatus.ERROR,
-            )
+            manage_log.log_outcome(msg, status=manage_log.OutcomeStatus.ERROR)
             raise KeyError(msg)
         return _snapshot_fields.YT_VFIELD_KEYS[field_name]["keys"]
 
@@ -357,10 +342,7 @@ class QuokkaSnapshot(
                 [f"{yt_group}:{yt_field}" for yt_group, yt_field in missing_keys],
             )
             msg = f"vector field `{field_name}` is incomplete in {self.snapshot_dir}; missing components: {missing_string}."
-            manage_log.log_outcome(
-                msg,
-                status=manage_log.OutcomeStatus.ERROR,
-            )
+            manage_log.log_outcome(msg, status=manage_log.OutcomeStatus.ERROR)
             raise KeyError(msg)
         return self._resolve_vfield_key_lookup(field_name=field_name)
 
@@ -885,10 +867,7 @@ class QuokkaSnapshot(
             ]
             expected_axes = [axis.value for axis in cartesian_axes.DEFAULT_3D_AXES_ORDER]
             msg = f"`vfield_key_lookup` must contain all 3 components {expected_axes}; got {received_axes}."
-            manage_log.log_outcome(
-                msg,
-                status=manage_log.OutcomeStatus.ERROR,
-            )
+            manage_log.log_outcome(msg, status=manage_log.OutcomeStatus.ERROR)
             raise KeyError(msg)
         validate_types.ensure_nonempty_string(
             param=field_name,

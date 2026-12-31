@@ -138,10 +138,7 @@ class TimeSeries:
     def get_sorted_time_points(
         self,
     ) -> list[TimePoint]:
-        return sorted(
-            self.time_points,
-            key=lambda time_point: time_point.sim_time,
-        )
+        return sorted(self.time_points, key=lambda time_point: time_point.sim_time)
 
 
 ##

@@ -160,10 +160,7 @@ def _save_slices(
 def _save_native_slices(
     **path_kwargs: typing.Any,
 ) -> None:
-    _save_slices(
-        **path_kwargs,
-        use_native_slice=True,
-    )
+    _save_slices(**path_kwargs, use_native_slice=True)
 
 
 def _save_dataset(
@@ -301,10 +298,7 @@ class TestSavedResults_PressureSource(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "must hold `pressure_source`"):
                     save_fn(**path_kwargs)
                 self.assertEqual(_load_saved(data_dir=data_dir), lookup_without_sources)
-                save_fn(
-                    **path_kwargs,
-                    overwrite=True,
-                )
+                save_fn(**path_kwargs, overwrite=True)
                 self.assertEqual(_load_saved(data_dir=data_dir), expected_lookup)
 
     def test_results_with_the_same_source_are_reused(

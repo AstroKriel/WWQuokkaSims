@@ -151,10 +151,7 @@ class SnapshotData:
         sim_time = self.field_3d.sim_time
         if (sim_time is None) or (not numpy.isfinite(sim_time)):
             msg = f"Invalid sim_time for field: {sim_time!r}."
-            manage_log.log_outcome(
-                msg,
-                status=manage_log.OutcomeStatus.ERROR,
-            )
+            manage_log.log_outcome(msg, status=manage_log.OutcomeStatus.ERROR)
             raise RuntimeError(msg)
         return float(sim_time)
 
@@ -580,10 +577,9 @@ class GenerateFieldSlices:
                     axis_to_slice=axis_to_slice,
                     padded_step_index_string=padded_step_index_string,
                 )
-                dataclasses.replace(
-                    field_slice,
-                    pressure_source=pressure_source,
-                ).save_to_file(file_path=data_dir / data_file_name)
+                dataclasses.replace(field_slice, pressure_source=pressure_source).save_to_file(
+                    file_path=data_dir / data_file_name,
+                )
 
     def _plot_sliced_comps(
         self,
@@ -757,10 +753,9 @@ class GenerateFieldSlices:
                     axis_to_slice=axis_to_slice,
                     padded_step_index_string=padded_step_index_string,
                 )
-                dataclasses.replace(
-                    field_slice,
-                    pressure_source=pressure_source,
-                ).save_to_file(file_path=data_dir / data_file_name)
+                dataclasses.replace(field_slice, pressure_source=pressure_source).save_to_file(
+                    file_path=data_dir / data_file_name,
+                )
 
     def _load_sliced_comps(
         self,

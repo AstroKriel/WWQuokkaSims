@@ -125,10 +125,7 @@ class TestAMRBoxLayout_Geometry(unittest.TestCase):
     ):
         box_layout = make_two_level_layout()
         refined_box = box_layout.get_boxes_on_level(amr_level=1)[0]
-        self.assertEqual(
-            box_layout.get_box_bounds(refined_box),
-            ((0.0, 2.0), (0.0, 2.0), (0.0, 2.0)),
-        )
+        self.assertEqual(box_layout.get_box_bounds(refined_box), ((0.0, 2.0), (0.0, 2.0), (0.0, 2.0)))
 
     def test_plane_crossing_excludes_boxes_that_end_at_the_plane(
         self,

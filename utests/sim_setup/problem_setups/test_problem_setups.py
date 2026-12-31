@@ -32,10 +32,7 @@ class ProblemSetupsTests(unittest.TestCase):
             snapshot_index_interval=25,
         )
         self.assertEqual(sim_params.time_integration_params.cfl, 0.3)
-        self.assertEqual(
-            sim_params.geometry_params.domain_lo,
-            (-0.5, -0.5, -0.5),
-        )
+        self.assertEqual(sim_params.geometry_params.domain_lo, (-0.5, -0.5, -0.5))
 
     def test_profile_override_threads_through(
         self,

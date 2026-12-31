@@ -291,11 +291,7 @@ class GenerateSpectra:
         field_spectrum: FieldSpectrum,
         color: annotate_panel.ColorType,
     ) -> None:
-        panel.plot(
-            field_spectrum.log10_k_bin_centers,
-            field_spectrum.log10_power_spectrum,
-            color=color,
-        )
+        panel.plot(field_spectrum.log10_k_bin_centers, field_spectrum.log10_power_spectrum, color=color)
 
     @staticmethod
     def _plot_series(
