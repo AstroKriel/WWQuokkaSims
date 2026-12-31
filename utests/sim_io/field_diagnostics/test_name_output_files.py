@@ -26,7 +26,11 @@ from ww_quokka_sims.sim_io.field_diagnostics import (
     spectra,
     time_series,
 )
-from ww_quokka_sims.sim_io.snapshots import field_labels, field_registry, load_snapshot
+from ww_quokka_sims.sim_io.snapshots import (
+    field_labels,
+    field_registry,
+    load_snapshot,
+)
 
 ##
 ## === HELPERS

@@ -22,7 +22,11 @@ from jormi.ww_fields.uniform_grid.fields_3d import domain_models, field_models
 from saga import latex_labels
 
 ## local
-from ww_quokka_sims.sim_io.snapshots import field_labels, field_registry, load_snapshot
+from ww_quokka_sims.sim_io.snapshots import (
+    field_labels,
+    field_registry,
+    load_snapshot,
+)
 
 ##
 ## === HELPERS

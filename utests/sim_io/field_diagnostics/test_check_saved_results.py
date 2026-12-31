@@ -23,7 +23,13 @@ from jormi.ww_fields import cartesian_axes
 ## local
 from utests.sim_io.snapshots import write_plotfile
 from ww_quokka_sims._scripts.snapshot_diagnostics import extract_dataset
-from ww_quokka_sims.sim_io.field_diagnostics import pdfs, profiles, slices, spectra, time_series
+from ww_quokka_sims.sim_io.field_diagnostics import (
+    pdfs,
+    profiles,
+    slices,
+    spectra,
+    time_series,
+)
 from ww_quokka_sims.sim_io.snapshots import field_registry
 
 ##

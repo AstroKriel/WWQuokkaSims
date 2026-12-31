@@ -29,7 +29,12 @@ from jormi import ww_lists
 
 ## local
 from . import _snapshot_fields
-from . import amr_box_layout, ensure_inputs, equation_of_state, find_snapshots
+from . import (
+    amr_box_layout,
+    ensure_inputs,
+    equation_of_state,
+    find_snapshots,
+)
 from ._snapshot_readers import amr_boxes
 from ._snapshot_readers.read_fields import AMRLeaves as AMRLeaves  # explicit re-export so pyright treats it as public API
 from ._snapshot_readers.read_fields import FieldKey as FieldKey  # explicit re-export so pyright treats it as public API

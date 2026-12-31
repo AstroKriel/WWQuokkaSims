@@ -18,7 +18,11 @@ from jormi.ww_fields.uniform_grid.fields_3d import domain_models
 
 ## local
 from utests.sim_io.snapshots import write_plotfile
-from ww_quokka_sims.sim_io.snapshots import equation_of_state, field_registry, load_snapshot
+from ww_quokka_sims.sim_io.snapshots import (
+    equation_of_state,
+    field_registry,
+    load_snapshot,
+)
 
 ##
 ## === HELPERS

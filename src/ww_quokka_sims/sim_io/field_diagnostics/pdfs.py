@@ -33,7 +33,11 @@ from saga import (
 )
 
 ## local
-from ww_quokka_sims.sim_io.field_diagnostics import check_saved_results, field_palettes, name_output_files
+from ww_quokka_sims.sim_io.field_diagnostics import (
+    check_saved_results,
+    field_palettes,
+    name_output_files,
+)
 from ww_quokka_sims.sim_io.snapshots import (
     field_registry,
     find_snapshots,
