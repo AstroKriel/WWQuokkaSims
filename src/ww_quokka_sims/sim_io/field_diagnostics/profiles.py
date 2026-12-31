@@ -12,6 +12,7 @@ import typing
 
 ## third-party
 import numpy
+
 from numpy.typing import NDArray
 
 ## personal
