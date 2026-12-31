@@ -22,7 +22,11 @@ from jormi.ww_fields.uniform_grid.fields_3d import domain_models, field_models
 from saga import latex_labels
 
 ## local
-from ww_quokka_sims.sim_io.snapshots import field_labels, field_registry, load_snapshot
+from ww_quokka_sims.sim_io.snapshots import (
+    field_labels,
+    field_registry,
+    load_snapshot,
+)
 
 ##
 ## === HELPERS
@@ -224,7 +228,9 @@ class TestValidateFieldsSupportAmrLeaves(unittest.TestCase):
     def test_accepts_current_density_fields(
         self,
     ):
-        field_registry.validate_fields_support_amr_leaves(field_names=["current_density", "current_density_magnitude"])
+        field_registry.validate_fields_support_amr_leaves(
+            field_names=["current_density", "current_density_magnitude"],
+        )
 
     def test_rejects_field_without_amr_leaf_loader(
         self,
@@ -249,9 +255,10 @@ class TestFieldSupportsChunkedReader(unittest.TestCase):
         self,
     ):
         with unittest.mock.patch.dict(
-                field_registry.REGISTERED_FIELD_LOOKUP,
+            field_registry.REGISTERED_FIELD_LOOKUP,
             {
-                "_test_stub_with_chunking": _make_stub_registered_field(
+                "_test_stub_with_chunking":
+                _make_stub_registered_field(
                     name="_test_stub_with_chunking",
                     field_loader_fn=_make_stub_loader_with_chunked_reader(),
                 ),
@@ -265,9 +272,10 @@ class TestFieldSupportsChunkedReader(unittest.TestCase):
         self,
     ):
         with unittest.mock.patch.dict(
-                field_registry.REGISTERED_FIELD_LOOKUP,
+            field_registry.REGISTERED_FIELD_LOOKUP,
             {
-                "_test_stub_without_chunking": _make_stub_registered_field(
+                "_test_stub_without_chunking":
+                _make_stub_registered_field(
                     name="_test_stub_without_chunking",
                     field_loader_fn=_make_stub_loader(value=1.0),
                 ),
@@ -309,9 +317,10 @@ class TestValidateFieldsSupportChunkedReader(unittest.TestCase):
         self,
     ):
         with unittest.mock.patch.dict(
-                field_registry.REGISTERED_FIELD_LOOKUP,
+            field_registry.REGISTERED_FIELD_LOOKUP,
             {
-                "_test_stub_without_chunking": _make_stub_registered_field(
+                "_test_stub_without_chunking":
+                _make_stub_registered_field(
                     name="_test_stub_without_chunking",
                     field_loader_fn=_make_stub_loader(value=1.0),
                 ),
@@ -334,7 +343,9 @@ class TestValidateFieldsSupportNativeSlice(unittest.TestCase):
     def test_accepts_current_density_fields(
         self,
     ):
-        field_registry.validate_fields_support_native_slice(field_names=["current_density", "current_density_magnitude"])
+        field_registry.validate_fields_support_native_slice(
+            field_names=["current_density", "current_density_magnitude"],
+        )
 
     def test_rejects_field_without_native_slice_loader(
         self,

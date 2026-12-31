@@ -14,8 +14,7 @@ from huginn import manage_log
 from jormi.ww_io import manage_io
 
 ## local
-from . import format_params
-from . import param_groups
+from . import format_params, param_groups
 
 ##
 ## === PARAMETER BUNDLE
@@ -392,14 +391,14 @@ def save_sim_params(
         (_ParamGroupTitle.OUTPUT, _build_output_section(output_file_params=output_file_params)),
         (
             _ParamGroupTitle.TIME_INTEGRATION,
-            _build_time_integration_section(time_integration_params=time_integration_params)
+            _build_time_integration_section(time_integration_params=time_integration_params),
         ),
         (_ParamGroupTitle.HYDRO, _build_hydro_section(hydro_params=hydro_params)),
         (_ParamGroupTitle.MHD, _build_mhd_section(mhd_params=mhd_params)),
     ]
     if setup_params is not None:
         param_group_entries.append(
-            (setup_params.group_title, _build_setup_section(setup_params=setup_params))
+            (setup_params.group_title, _build_setup_section(setup_params=setup_params)),
         )
     manage_io.create_directory(
         directory=output_path.parent,

@@ -33,7 +33,10 @@ _WHAT_TO_ADD = (
 ##
 
 
-@dataclasses.dataclass(frozen=True, kw_only=True)
+@dataclasses.dataclass(
+    frozen=True,
+    kw_only=True,
+)
 class EquationOfState:
     """
     How the pressure follows from the stored fields: `p = (gamma - 1) * e_int`, or `p = rho * cs_isothermal^2`.
@@ -60,7 +63,9 @@ class EquationOfState:
                     f"the isothermal sound speed must be finite and positive, got {self.cs_isothermal}.",
                 )
         elif self.cs_isothermal is not None:
-            raise ValueError(f"only a gas with `gamma = 1` has an isothermal sound speed, got gamma = {self.gamma}.")
+            raise ValueError(
+                f"only a gas with `gamma = 1` has an isothermal sound speed, got gamma = {self.gamma}.",
+            )
 
     @property
     def is_isothermal(
@@ -112,7 +117,9 @@ def _parse_eos_block(
             " so that Quokka stores the pressure itself.",
         )
     if backend not in ("ideal", "tabulated"):
-        raise ValueError(f"unknown equation of state `{backend}`; expected `ideal`, `tabulated` or `multigamma`.")
+        raise ValueError(
+            f"unknown equation of state `{backend}`; expected `ideal`, `tabulated` or `multigamma`.",
+        )
     gamma = _read_number(
         eos_block=eos_block,
         key="gamma",

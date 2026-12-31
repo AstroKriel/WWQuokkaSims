@@ -137,10 +137,10 @@ def load_cell_widths(
         field_key=("index", f"d{in_plane_axis_names[1]}"),
     )
     if not numpy.allclose(
-            first_in_plane_cell_width_2d,
-            second_in_plane_cell_width_2d,
-            rtol=1e-6,
-            atol=0.0,
+        first_in_plane_cell_width_2d,
+        second_in_plane_cell_width_2d,
+        rtol=1e-6,
+        atol=0.0,
     ):
         raise ValueError(
             "pixel has anisotropic in-plane cells; a single native cell width is only"

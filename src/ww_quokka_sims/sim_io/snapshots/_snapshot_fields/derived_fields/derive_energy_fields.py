@@ -12,9 +12,9 @@ from heimdall import validate_types
 from jormi.ww_arrays.uniform_grid.farrays_3d import farray_operators
 from jormi.ww_fields import cartesian_axes
 from jormi.ww_fields.uniform_grid.fields_3d import (
+    compute_fields,
     decompose_fields,
     field_models,
-    compute_fields,
 )
 
 ## local

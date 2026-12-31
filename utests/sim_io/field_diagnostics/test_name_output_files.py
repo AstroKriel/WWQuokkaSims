@@ -26,7 +26,11 @@ from ww_quokka_sims.sim_io.field_diagnostics import (
     spectra,
     time_series,
 )
-from ww_quokka_sims.sim_io.snapshots import field_labels, field_registry, load_snapshot
+from ww_quokka_sims.sim_io.snapshots import (
+    field_labels,
+    field_registry,
+    load_snapshot,
+)
 
 ##
 ## === HELPERS
@@ -279,14 +283,14 @@ class TestAnimateSavedFigures(unittest.TestCase):
                 (figures_dir / f"density-slice-index={step_index}-amr_level=1.png").touch()
             slices.animate_saved_figures(
                 figures_dir=figures_dir,
-                fields_to_plot=("density",),
+                fields_to_plot=("density", ),
                 amr_level=1,
             )
             ## level 1 has too few frames for a video, and must not borrow those of level 0
             animate_frames.assert_not_called()
             slices.animate_saved_figures(
                 figures_dir=figures_dir,
-                fields_to_plot=("density",),
+                fields_to_plot=("density", ),
                 amr_level=0,
             )
             animate_frames.assert_called_once()

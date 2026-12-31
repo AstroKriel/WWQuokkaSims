@@ -33,7 +33,11 @@ from saga import (
 )
 
 ## local
-from ww_quokka_sims.sim_io.field_diagnostics import check_saved_results, field_palettes, name_output_files
+from ww_quokka_sims.sim_io.field_diagnostics import (
+    check_saved_results,
+    field_palettes,
+    name_output_files,
+)
 from ww_quokka_sims.sim_io.snapshots import (
     field_registry,
     find_snapshots,
@@ -336,7 +340,9 @@ class ComputePDFs:
         exclude_undefined: bool = False,
     ):
         if weight_by_cell_volume and not use_amr_leaves:
-            raise ValueError("`weight_by_cell_volume` only applies to pooled AMR-leaf PDFs; set `use_amr_leaves` too.")
+            raise ValueError(
+                "`weight_by_cell_volume` only applies to pooled AMR-leaf PDFs; set `use_amr_leaves` too.",
+            )
         self.snapshot_dirs = snapshot_dirs
         self.snapshot_tag = snapshot_tag
         self.registered_field = registered_field
@@ -590,7 +596,8 @@ class ComputePDFs:
             grouped_num_values_excluded.append(num_excluded)
             comp_latex_labels.append(
                 latex_labels.LatexLabel(
-                    content=rf"\left[{self.registered_field.latex_label.content}\right]_{comp_axis.axis_index}",
+                    content=
+                    rf"\left[{self.registered_field.latex_label.content}\right]_{comp_axis.axis_index}",
                 ),
             )
         return FieldPDF(
@@ -611,8 +618,8 @@ class ComputePDFs:
         step_index: find_snapshots.StepIndex,
     ) -> FieldPDF:
         with load_snapshot.QuokkaSnapshot(
-                snapshot_dir=snapshot_dir,
-                verbose=False,
+            snapshot_dir=snapshot_dir,
+            verbose=False,
         ) as quokka_snapshot:
             if self.use_amr_leaves:
                 amr_leaves = self.registered_field.load_amr_leaves(quokka_snapshot=quokka_snapshot)
@@ -661,8 +668,8 @@ class ComputePDFs:
             pressure_source = self.registered_field.read_pressure_source(snapshot_dir=snapshot_dir)
             field_pdf = None
             if (not self.overwrite) and check_saved_results.can_reuse_saved_result(
-                    file_path=data_path,
-                    pressure_source=pressure_source,
+                file_path=data_path,
+                pressure_source=pressure_source,
             ):
                 field_pdf = FieldPDF.load_from_file(file_path=data_path)
             if field_pdf is None:

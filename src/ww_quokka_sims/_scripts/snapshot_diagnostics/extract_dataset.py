@@ -111,8 +111,8 @@ class FieldExtractor:
         snapshot_dir: pathlib.Path,
     ) -> field_models.AnyField_3D:
         with load_snapshot.QuokkaSnapshot(
-                snapshot_dir=snapshot_dir,
-                verbose=False,
+            snapshot_dir=snapshot_dir,
+            verbose=False,
         ) as quokka_snapshot:
             field = self.field_args.registered_field.load(
                 quokka_snapshot=quokka_snapshot,
@@ -189,8 +189,8 @@ class FieldExtractor:
         )
         pressure_source = self.field_args.registered_field.read_pressure_source(snapshot_dir=snapshot_dir)
         if self.overwrite or not check_saved_results.can_reuse_saved_result(
-                file_path=file_path,
-                pressure_source=pressure_source,
+            file_path=file_path,
+            pressure_source=pressure_source,
         ):
             field = self._load_field(snapshot_dir=snapshot_dir)
             self._save_field(

@@ -5,9 +5,11 @@
 ##
 
 ## local
-from .._sim_params import param_groups
-from .._sim_params import save_params
-from .._sim_params import scheme_lookup
+from .._sim_params import (
+    param_groups,
+    save_params,
+    scheme_lookup,
+)
 
 ##
 ## === CONSTANTS

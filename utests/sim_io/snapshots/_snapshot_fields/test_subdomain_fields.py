@@ -16,10 +16,7 @@ import numpy
 
 ## personal
 from heimdall import bounds_types
-from jormi.ww_fields.uniform_grid.fields_3d import (
-    domain_models,
-    field_models,
-)
+from jormi.ww_fields.uniform_grid.fields_3d import domain_models, field_models
 
 ## local
 from utests.sim_io.snapshots import write_plotfile
@@ -181,14 +178,17 @@ class TestLoadSubdomainFields(unittest.TestCase):
         snapshot = self._write_snapshot(sarray_lookup=create_sarray_lookup(has_b_field=True))
         with snapshot:
             subdomain_3d = create_subdomain(slice(0, 8), slice(0, 16), slice(0, 16), snapshot=snapshot)
-            double_fields = snapshot.load_subdomain_fields(
-                subdomain_3d=subdomain_3d,
-            )
+            double_fields = snapshot.load_subdomain_fields(subdomain_3d=subdomain_3d)
             single_fields = snapshot.load_subdomain_fields(
                 subdomain_3d=subdomain_3d,
                 dtype=numpy.float32,
             )
-        for field_name in ("density_sfield_3d", "velocity_vfield_3d", "magnetic_vfield_3d", "pressure_sfield_3d"):
+        for field_name in (
+            "density_sfield_3d",
+            "velocity_vfield_3d",
+            "magnetic_vfield_3d",
+            "pressure_sfield_3d",
+        ):
             with self.subTest(field_name=field_name):
                 single_farray = getattr(single_fields, field_name).fdata.farray
                 self.assertEqual(single_farray.dtype, numpy.float32)
@@ -206,11 +206,24 @@ class TestLoadSubdomainFields(unittest.TestCase):
                 level0_boxes.iterate_amr_level_0_boxes(yt_dataset=snapshot._yt_dataset),
             )
             box_type = type(level0_boxes_in_snapshot[0].box)
-            with mock.patch.object(box_type, "get_data", autospec=True, side_effect=box_type.get_data) as get_data:
+            with mock.patch.object(
+                box_type,
+                "get_data",
+                autospec=True,
+                side_effect=box_type.get_data,
+            ) as get_data:
                 _ = snapshot.load_subdomain_fields(
-                    subdomain_3d=create_subdomain(slice(9, 12), slice(0, 16), slice(0, 16), snapshot=snapshot),
+                    subdomain_3d=create_subdomain(
+                        slice(9, 12),
+                        slice(0, 16),
+                        slice(0, 16),
+                        snapshot=snapshot,
+                    ),
                 )
-            first_planes_read = {int(_call.args[0].get_global_startindex()[0]) for _call in get_data.call_args_list}
+            first_planes_read = {
+                int(_call.args[0].get_global_startindex()[0])
+                for _call in get_data.call_args_list
+            }
             self.assertEqual(first_planes_read, {8})
             self.assertEqual(get_data.call_count, 4)
             for level0_box in level0_boxes_in_snapshot:
@@ -242,7 +255,10 @@ class TestLoadSubdomainFields(unittest.TestCase):
     def test_rejects_bad_stored_values(
         self,
     ):
-        for bad_value, message in ((0.0, "`density` is zero in 1 cell"), (numpy.nan, "`density` is NaN in 1 cell")):
+        for bad_value, message in (
+            (0.0, "`density` is zero in 1 cell"),
+            (numpy.nan, "`density` is NaN in 1 cell"),
+        ):
             with self.subTest(bad_value=bad_value):
                 sarray_lookup = create_sarray_lookup(has_b_field=False)
                 sarray_lookup["gasDensity"][1, 2, 3] = bad_value

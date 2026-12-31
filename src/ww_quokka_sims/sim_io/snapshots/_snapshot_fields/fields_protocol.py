@@ -15,16 +15,13 @@ import numpy
 
 ## personal
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_fields.uniform_grid.fields_3d import (
-    domain_models,
-    field_models,
-)
+from jormi.ww_fields.uniform_grid.fields_3d import domain_models, field_models
 
 ## local
+from .read_fields import HelmholtzKineticEnergy, LRUCache
+from .. import equation_of_state
 from .._snapshot_readers.read_fields import AMRLeaves, FieldKey
 from .._snapshot_readers.uniform_resolution import expanded_boxes, subdomain_boxes
-from .. import equation_of_state
-from .read_fields import HelmholtzKineticEnergy, LRUCache
 
 ##
 ## === PROTOCOL

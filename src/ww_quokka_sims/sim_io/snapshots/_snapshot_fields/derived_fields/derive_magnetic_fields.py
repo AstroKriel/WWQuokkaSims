@@ -10,10 +10,7 @@ import numpy
 ## personal
 from jormi.ww_arrays.uniform_grid.farrays_3d import farray_operators
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_fields.uniform_grid.fields_3d import (
-    field_models,
-    field_operators,
-)
+from jormi.ww_fields.uniform_grid.fields_3d import field_models, field_operators
 
 ## local
 ## direct-name import, not the usual module import: `_snapshot_fields/__init__.py`
@@ -233,10 +230,12 @@ class _DeriveMagneticFields:
         """Load Quokka's native current magnitude `|curl[vec(b)]|` at every leaf cell across the full AMR hierarchy."""
         j_key_lookup = self._get_vfield_key_lookup(field_name="current_density")
         field_keys = tuple(j_key_lookup[_axis] for _axis in cartesian_axes.DEFAULT_3D_AXES_ORDER)
+
         def derive_current_density_magnitude_fn(
             raw_box_farray: numpy.ndarray,
         ) -> numpy.ndarray:
             return farray_operators.compute_varray_magnitude(raw_box_farray)
+
         return self._load_amr_leaves_of_derived_field(
             field_keys=field_keys,
             derive_fn=derive_current_density_magnitude_fn,
@@ -252,6 +251,7 @@ class _DeriveMagneticFields:
         genuine AMR-native slice."""
         j_key_lookup = self._get_vfield_key_lookup(field_name="current_density")
         field_keys = tuple(j_key_lookup[_axis] for _axis in cartesian_axes.DEFAULT_3D_AXES_ORDER)
+
         def derive_current_density_magnitude_fn(
             raw_sarray_stack: numpy.ndarray,
         ) -> numpy.ndarray:
@@ -261,6 +261,7 @@ class _DeriveMagneticFields:
                     axis=0,
                 ),
             )
+
         return self._load_native_slice_of_derived_field(
             field_keys=field_keys,
             derive_fn=derive_current_density_magnitude_fn,
@@ -350,9 +351,7 @@ class _DeriveMagneticFields:
         hierarchy."""
         energy_prefactor = 0.5
         magnetic_energy_leaves = self.load_3d_magnetic_energy_amr_leaves(energy_prefactor=energy_prefactor)
-        pressure_leaves = self.load_3d_pressure_amr_leaves(
-            magnetic_energy_leaves=magnetic_energy_leaves,
-        )
+        pressure_leaves = self.load_3d_pressure_amr_leaves(magnetic_energy_leaves=magnetic_energy_leaves)
         native_values.ensure_consistent_leaf_ordering(
             reference_leaves=pressure_leaves,
             other_leaves=magnetic_energy_leaves,

@@ -41,8 +41,8 @@ def main():
         )
     snapshot_dir = snapshot_dirs[-1]
     with load_snapshot.QuokkaSnapshot(
-            snapshot_dir=snapshot_dir,
-            verbose=True,
+        snapshot_dir=snapshot_dir,
+        verbose=True,
     ) as quokka_snapshot:
         quokka_snapshot.list_available_field_keys()
 

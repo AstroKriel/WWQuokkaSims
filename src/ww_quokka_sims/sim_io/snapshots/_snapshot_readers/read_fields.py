@@ -62,7 +62,9 @@ class AMRLeaves:
             atol=0.0,
         )
         if not cell_widths_are_isotropic:
-            raise ValueError("leaf cells have anisotropic cell widths; a single native dx is only well-defined for isotropic cells.")
+            raise ValueError(
+                "leaf cells have anisotropic cell widths; a single native dx is only well-defined for isotropic cells.",
+            )
         return self.cell_widths[..., 0]
 
 

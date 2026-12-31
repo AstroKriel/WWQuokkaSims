@@ -21,7 +21,7 @@ from huginn import manage_log
 ##
 
 ## a gas always has some mass, but its pressure can vanish
-_POSITIVE_QUANTITIES = ("density",)
+_POSITIVE_QUANTITIES = ("density", )
 _NONNEGATIVE_QUANTITIES = ("density", "pressure")
 
 ##
@@ -41,7 +41,9 @@ def _describe_bad_cells(
         return []
     else:
         first_index = tuple(int(_index) for _index in numpy.argwhere(bad_cell_mask)[0])
-        return [f"`{quantity_name}` is {description} in {num_bad_cells} cell(s), first at index {first_index}"]
+        return [
+            f"`{quantity_name}` is {description} in {num_bad_cells} cell(s), first at index {first_index}",
+        ]
 
 
 def _ensure_possible_values(
