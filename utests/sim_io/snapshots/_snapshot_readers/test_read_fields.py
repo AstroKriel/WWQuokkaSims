@@ -98,18 +98,9 @@ class TestBoxlib3dAxesLabels(unittest.TestCase):
     def test_maps_axes_to_single_letter_labels(
         self,
     ):
-        self.assertEqual(
-            read_fields.BOXLIB_3D_AXES_LABELS[cartesian_axes.CartesianAxis_3D.X0],
-            "x",
-        )
-        self.assertEqual(
-            read_fields.BOXLIB_3D_AXES_LABELS[cartesian_axes.CartesianAxis_3D.X1],
-            "y",
-        )
-        self.assertEqual(
-            read_fields.BOXLIB_3D_AXES_LABELS[cartesian_axes.CartesianAxis_3D.X2],
-            "z",
-        )
+        self.assertEqual(read_fields.BOXLIB_3D_AXES_LABELS[cartesian_axes.CartesianAxis_3D.X0], "x")
+        self.assertEqual(read_fields.BOXLIB_3D_AXES_LABELS[cartesian_axes.CartesianAxis_3D.X1], "y")
+        self.assertEqual(read_fields.BOXLIB_3D_AXES_LABELS[cartesian_axes.CartesianAxis_3D.X2], "z")
 
 
 ## } U-TEST

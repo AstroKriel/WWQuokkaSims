@@ -113,12 +113,7 @@ class GeometryParams:
             param=self.domain_hi,
             param_name="<domain_hi>",
         )
-        for axis, (domain_lo_value, domain_hi_value) in enumerate(
-            zip(
-                self.domain_lo,
-                self.domain_hi,
-            ),
-        ):
+        for axis, (domain_lo_value, domain_hi_value) in enumerate(zip(self.domain_lo, self.domain_hi)):
             if domain_lo_value >= domain_hi_value:
                 raise ValueError(
                     f"`<domain_lo>` must be less than `<domain_hi>` for every axis, but got "
@@ -230,13 +225,7 @@ class ResolutionParams:
             num_cells_value,
             block_size,
             grid_size,
-        ) in enumerate(
-            zip(
-                self.num_cells,
-                blocking_factor_axes,
-                max_grid_size_axes,
-            ),
-        ):
+        ) in enumerate(zip(self.num_cells, blocking_factor_axes, max_grid_size_axes)):
             if block_size > grid_size:
                 raise ValueError(
                     f"`<blocking_factor>` must be <= `<max_grid_size>` per axis, got "

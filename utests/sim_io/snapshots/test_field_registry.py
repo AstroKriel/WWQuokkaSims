@@ -112,18 +112,12 @@ class TestGetFieldType(unittest.TestCase):
     def test_resolves_scalar_field(
         self,
     ):
-        self.assertEqual(
-            field_registry.get_field_type(field_name="density"),
-            field_models.ScalarField_3D,
-        )
+        self.assertEqual(field_registry.get_field_type(field_name="density"), field_models.ScalarField_3D)
 
     def test_resolves_vector_field(
         self,
     ):
-        self.assertEqual(
-            field_registry.get_field_type(field_name="velocity"),
-            field_models.VectorField_3D,
-        )
+        self.assertEqual(field_registry.get_field_type(field_name="velocity"), field_models.VectorField_3D)
 
     def test_resolves_rank2_tensor_field(
         self,
@@ -157,10 +151,7 @@ class TestGetFieldType(unittest.TestCase):
             if registered_field.field_loader_fn is None:
                 continue
             with self.subTest(field_name=field_name):
-                self.assertIn(
-                    field_registry.get_field_type(field_name=field_name),
-                    known_types,
-                )
+                self.assertIn(field_registry.get_field_type(field_name=field_name), known_types)
 
     def test_no_registered_label_has_an_unbraced_multi_letter_subscript(
         self,
@@ -439,10 +430,7 @@ class TestRegisteredFieldLoad(unittest.TestCase):
         with unittest.mock.patch.object(manage_log, "log_outcome") as mock_log_outcome:
             registered_field.load(quokka_snapshot=unittest.mock.Mock(spec=load_snapshot.QuokkaSnapshot))
         mock_log_outcome.assert_called_once()
-        self.assertEqual(
-            mock_log_outcome.call_args.kwargs["status"],
-            manage_log.OutcomeStatus.WARNING,
-        )
+        self.assertEqual(mock_log_outcome.call_args.kwargs["status"], manage_log.OutcomeStatus.WARNING)
 
     def test_no_warning_when_values_are_non_negative(
         self,

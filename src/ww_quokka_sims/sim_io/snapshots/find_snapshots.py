@@ -173,10 +173,7 @@ def find_npz_near_time(
     npz_paths = sorted(extracted_dir.glob(glob_pattern))
     if not npz_paths:
         raise FileNotFoundError(f"no file matching `{glob_pattern}` found in: {extracted_dir}.")
-    return min(
-        npz_paths,
-        key=lambda npz_path: abs(float(numpy.load(npz_path)["sim_time"]) - target_time),
-    )
+    return min(npz_paths, key=lambda npz_path: abs(float(numpy.load(npz_path)["sim_time"]) - target_time))
 
 
 ## } MODULE
