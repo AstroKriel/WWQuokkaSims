@@ -56,8 +56,8 @@ class RegisteredField:
         """Return what the pressure in this field is computed from, or `None` if the field does not depend on it."""
         if self.needs_pressure:
             with load_snapshot.QuokkaSnapshot(
-                    snapshot_dir=snapshot_dir,
-                    verbose=False,
+                snapshot_dir=snapshot_dir,
+                verbose=False,
             ) as quokka_snapshot:
                 return quokka_snapshot.describe_pressure_source()
         else:
@@ -138,11 +138,11 @@ class RegisteredField:
         axis_to_slice: cartesian_axes.CartesianAxis_3D,
         slice_coordinate: float,
     ) -> tuple[numpy.ndarray, numpy.ndarray] | dict[
-            cartesian_axes.CartesianAxis_3D,
-            tuple[
-                numpy.ndarray,
-                numpy.ndarray,
-            ],
+        cartesian_axes.CartesianAxis_3D,
+        tuple[
+            numpy.ndarray,
+            numpy.ndarray,
+        ],
     ]:
         """
         Load this field, and its per-pixel native `dx`, on a genuine AMR-native slice (each
@@ -433,9 +433,7 @@ def validate_fields(
 ) -> None:
     """Ensure every name in `field_names` is registered, and (if `allowed_types` is given) resolves
     to one of those types."""
-    valid_field_names = set(
-        REGISTERED_FIELD_LOOKUP.keys(),
-    )
+    valid_field_names = set(REGISTERED_FIELD_LOOKUP.keys())
     if not field_names or not set(field_names).issubset(valid_field_names):
         raise ValueError(f"`field_names` must be a non-empty subset of: {sorted(valid_field_names)}.")
     if allowed_types is not None:

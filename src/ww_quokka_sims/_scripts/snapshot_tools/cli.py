@@ -162,7 +162,7 @@ class FieldCompArgs(FieldArgs):
         self,
     ) -> None:
         if (self.comps
-                is not None) and not set(self.comps).issubset(set(cartesian_axes.VALID_3D_AXIS_LABELS)):
+            is not None) and not set(self.comps).issubset(set(cartesian_axes.VALID_3D_AXIS_LABELS)):
             raise ValueError(f"Provide one or more components (via -c) from: {AXIS_LABELS_TEXT}")
 
     @classmethod
@@ -291,11 +291,7 @@ def base_parser(
     """
     if allow_figures and not allow_write:
         raise ValueError("`allow_figures=True` requires `allow_write=True`.")
-    field_list = ww_lists.format_list_as_string(
-        elems=sorted(
-            field_registry.REGISTERED_FIELD_LOOKUP.keys(),
-        ),
-    )
+    field_list = ww_lists.format_list_as_string(elems=sorted(field_registry.REGISTERED_FIELD_LOOKUP.keys()))
     parser = argparse.ArgumentParser(add_help=False)
     ## directory arguments (shape depends on num_dirs)
     if num_dirs == 1:
@@ -577,11 +573,7 @@ def parse_axes(
         parsed_axes: list[cartesian_axes.CartesianAxis_3D] = []
         for axis_name in axes:
             try:
-                parsed_axes.append(
-                    cartesian_axes.as_axis(
-                        axis=axis_name,
-                    ),
-                )
+                parsed_axes.append(cartesian_axes.as_axis(axis=axis_name))
             except (TypeError, ValueError):
                 raise ValueError(f"Provide one or more axes from: {AXIS_LABELS_TEXT}")
         return tuple(parsed_axes)

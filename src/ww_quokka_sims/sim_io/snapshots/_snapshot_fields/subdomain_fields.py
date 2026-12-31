@@ -14,10 +14,7 @@ import numpy
 from heimdall import validate_types
 from jormi.ww_arrays.uniform_grid.farrays_3d import farray_operators
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_fields.uniform_grid.fields_3d import (
-    domain_models,
-    field_models,
-)
+from jormi.ww_fields.uniform_grid.fields_3d import domain_models, field_models
 
 ## local
 from .fields_protocol import FieldsProtocol
@@ -133,8 +130,8 @@ class _LoadSubdomainFields:
                 field_keys.append(self._get_sfield_key(field_name="total_energy"))
             p_sarray_3d = numpy.empty(sarray_shape, dtype=dtype)
         for piece in self._iterate_subdomain_pieces(
-                field_keys=tuple(field_keys),
-                subdomain_3d=subdomain_3d,
+            field_keys=tuple(field_keys),
+            subdomain_3d=subdomain_3d,
         ):
             rho_piece_sarray = piece.farray[0]
             ensure_inputs.ensure_physical_inputs(

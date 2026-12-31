@@ -375,8 +375,8 @@ class GenerateFieldSlices:
     ) -> SnapshotData:
         amr_level = self.field_args.amr_level
         with load_snapshot.QuokkaSnapshot(
-                snapshot_dir=snapshot_dir,
-                verbose=False,
+            snapshot_dir=snapshot_dir,
+            verbose=False,
         ) as quokka_snapshot:
             uniform_grid_domain = quokka_snapshot.load_3d_uniform_grid_domain(amr_level=amr_level)
             field_3d = self.field_args.registered_field.load(
@@ -500,8 +500,8 @@ class GenerateFieldSlices:
         ] = {}
         grouped_comp_labels: dict[cartesian_axes.CartesianAxis_3D | None, latex_labels.LatexLabel] = {}
         with load_snapshot.QuokkaSnapshot(
-                snapshot_dir=snapshot_dir,
-                verbose=False,
+            snapshot_dir=snapshot_dir,
+            verbose=False,
         ) as quokka_snapshot:
             sim_time = quokka_snapshot.sim_time
             uniform_grid_domain = quokka_snapshot.load_3d_uniform_grid_domain(amr_level=0)
@@ -710,8 +710,8 @@ class GenerateFieldSlices:
             ) for axis_to_slice in self.axes_to_slice
         ]
         if self._can_reuse_all(
-                file_paths=sfield_paths,
-                pressure_source=pressure_source,
+            file_paths=sfield_paths,
+            pressure_source=pressure_source,
         ):
             return [None]
         else:
@@ -723,8 +723,8 @@ class GenerateFieldSlices:
                 ) for comp_axis in self.comps_to_plot for axis_to_slice in self.axes_to_slice
             ]
             if self._can_reuse_all(
-                    file_paths=vfield_paths,
-                    pressure_source=pressure_source,
+                file_paths=vfield_paths,
+                pressure_source=pressure_source,
             ):
                 return list(self.comps_to_plot)
             else:
@@ -803,8 +803,9 @@ class GenerateFieldSlices:
         is_strictly_positive = self.field_args.registered_field.expected_properties.is_strictly_positive
         log10_sliced_comps: list[SlicedComp] = []
         for sliced_comp in sliced_comps:
-            if all(numpy.all(field_slice.sarray_2d == 0)
-                   for field_slice in sliced_comp.sliced_by_axis.values()):
+            if all(
+                numpy.all(field_slice.sarray_2d == 0) for field_slice in sliced_comp.sliced_by_axis.values()
+            ):
                 continue
             log10_sliced_by_axis: dict[cartesian_axes.CartesianAxis_3D, FieldSlice] = {}
             for axis_to_slice, field_slice in sliced_comp.sliced_by_axis.items():

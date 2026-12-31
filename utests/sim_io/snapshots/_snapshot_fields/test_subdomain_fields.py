@@ -16,10 +16,7 @@ import numpy
 
 ## personal
 from heimdall import bounds_types
-from jormi.ww_fields.uniform_grid.fields_3d import (
-    domain_models,
-    field_models,
-)
+from jormi.ww_fields.uniform_grid.fields_3d import domain_models, field_models
 
 ## local
 from utests.sim_io.snapshots import write_plotfile
@@ -107,20 +104,17 @@ class TestLoadSubdomainFields(unittest.TestCase):
             b_varray_3d = field_models.extract_3d_varray(snapshot.load_3d_magnetic_vfield())
             p_sarray_3d = field_models.extract_3d_sarray(snapshot.compute_pressure_sfield())
             for cell_range in (
-                    ## some planes: aligned with the boxes, inside them, and across their edges
+                ## some planes: aligned with the boxes, inside them, and across their edges
                 (slice(0, 8), whole, whole),
                 (slice(4, 8), whole, whole),
                 (slice(5, 11), whole, whole),
                 (whole, whole, whole),
-                    ## a region that is cut along every axis
+                ## a region that is cut along every axis
                 (slice(5, 11), slice(0, 3), slice(7, 16)),
             ):
                 with self.subTest(cell_range=cell_range):
                     fields = snapshot.load_subdomain_fields(
-                        subdomain_3d=create_subdomain(
-                            *cell_range,
-                            snapshot=snapshot,
-                        ),
+                        subdomain_3d=create_subdomain(*cell_range, snapshot=snapshot),
                     )
                     assert fields.magnetic_vfield_3d is not None
                     assert fields.pressure_sfield_3d is not None
@@ -167,12 +161,7 @@ class TestLoadSubdomainFields(unittest.TestCase):
         snapshot = self._write_snapshot(sarray_lookup=create_sarray_lookup(has_b_field=False))
         with snapshot:
             fields = snapshot.load_subdomain_fields(
-                subdomain_3d=create_subdomain(
-                    slice(0, 16),
-                    slice(0, 16),
-                    slice(0, 16),
-                    snapshot=snapshot,
-                ),
+                subdomain_3d=create_subdomain(slice(0, 16), slice(0, 16), slice(0, 16), snapshot=snapshot),
             )
             p_sarray_3d = field_models.extract_3d_sarray(snapshot.compute_pressure_sfield())
         self.assertIsNone(fields.magnetic_vfield_3d)
@@ -189,18 +178,16 @@ class TestLoadSubdomainFields(unittest.TestCase):
         snapshot = self._write_snapshot(sarray_lookup=create_sarray_lookup(has_b_field=True))
         with snapshot:
             subdomain_3d = create_subdomain(slice(0, 8), slice(0, 16), slice(0, 16), snapshot=snapshot)
-            double_fields = snapshot.load_subdomain_fields(
-                subdomain_3d=subdomain_3d,
-            )
+            double_fields = snapshot.load_subdomain_fields(subdomain_3d=subdomain_3d)
             single_fields = snapshot.load_subdomain_fields(
                 subdomain_3d=subdomain_3d,
                 dtype=numpy.float32,
             )
         for field_name in (
-                "density_sfield_3d",
-                "velocity_vfield_3d",
-                "magnetic_vfield_3d",
-                "pressure_sfield_3d",
+            "density_sfield_3d",
+            "velocity_vfield_3d",
+            "magnetic_vfield_3d",
+            "pressure_sfield_3d",
         ):
             with self.subTest(field_name=field_name):
                 single_farray = getattr(single_fields, field_name).fdata.farray
@@ -220,10 +207,10 @@ class TestLoadSubdomainFields(unittest.TestCase):
             )
             box_type = type(level0_boxes_in_snapshot[0].box)
             with mock.patch.object(
-                    box_type,
-                    "get_data",
-                    autospec=True,
-                    side_effect=box_type.get_data,
+                box_type,
+                "get_data",
+                autospec=True,
+                side_effect=box_type.get_data,
             ) as get_data:
                 _ = snapshot.load_subdomain_fields(
                     subdomain_3d=create_subdomain(
@@ -270,10 +257,7 @@ class TestLoadSubdomainFields(unittest.TestCase):
     ):
         for bad_value, message in (
             (0.0, "`density` is zero in 1 cell"),
-            (
-                numpy.nan,
-                "`density` is NaN in 1 cell",
-            ),
+            (numpy.nan, "`density` is NaN in 1 cell"),
         ):
             with self.subTest(bad_value=bad_value):
                 sarray_lookup = create_sarray_lookup(has_b_field=False)

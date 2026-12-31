@@ -229,8 +229,8 @@ class GenerateTimeSeries:
         time_point_args: TimePointArgs,
     ) -> TimePoint:
         with load_snapshot.QuokkaSnapshot(
-                snapshot_dir=time_point_args.snapshot_dir,
-                verbose=False,
+            snapshot_dir=time_point_args.snapshot_dir,
+            verbose=False,
         ) as quokka_snapshot:
             field_3d = time_point_args.registered_field.load(
                 quokka_snapshot=quokka_snapshot,
@@ -283,8 +283,8 @@ class GenerateTimeSeries:
             pressure_source = self.registered_field.read_pressure_source(snapshot_dir=snapshot_dir)
             time_point = None
             if (not self.overwrite) and check_saved_results.can_reuse_saved_result(
-                    file_path=cache_path,
-                    pressure_source=pressure_source,
+                file_path=cache_path,
+                pressure_source=pressure_source,
             ):
                 time_point = TimePoint.load_from_file(file_path=cache_path)
             if time_point is not None:

@@ -39,8 +39,8 @@ def generate_amr_box_layouts(
             manage_log.log_note(f"skipping (already exists): {layout_file_path}")
             continue
         with load_snapshot.QuokkaSnapshot(
-                snapshot_dir=snapshot_dir,
-                verbose=False,
+            snapshot_dir=snapshot_dir,
+            verbose=False,
         ) as snapshot:
             box_layout = snapshot.load_amr_box_layout(step_index=step_index)
         box_layout.save_to_file(file_path=layout_file_path)

@@ -10,10 +10,7 @@ import typing
 
 ## personal
 from heimdall import validate_types
-from jormi.ww_fields.uniform_grid.fields_3d import (
-    field_models,
-    field_operators,
-)
+from jormi.ww_fields.uniform_grid.fields_3d import field_models, field_operators
 from saga import style_figure
 
 ## local

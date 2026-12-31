@@ -5,9 +5,11 @@
 ##
 
 ## local
-from .._sim_params import param_groups
-from .._sim_params import save_params
-from .._sim_params import scheme_lookup
+from .._sim_params import (
+    param_groups,
+    save_params,
+    scheme_lookup,
+)
 
 ##
 ## === CONSTANTS
@@ -57,9 +59,7 @@ def build_sim_params(
             blocking_factor=_BLOCKING_FACTOR,
             max_grid_size=_MAX_GRID_SIZE,
         ),
-        output_file_params=param_groups.OutputFileParams(
-            snapshot_index_interval=_SNAPSHOT_INDEX_INTERVAL,
-        ),
+        output_file_params=param_groups.OutputFileParams(snapshot_index_interval=_SNAPSHOT_INDEX_INTERVAL),
         time_integration_params=param_groups.TimeIntegrationParams(
             cfl=_CFL,
             use_reflux=_USE_REFLUX,

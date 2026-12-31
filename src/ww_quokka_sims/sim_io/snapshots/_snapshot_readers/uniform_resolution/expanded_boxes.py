@@ -45,8 +45,10 @@ class ExpandedFArray:
             )
         implied_resolution = tuple(axis_range.stop - axis_range.start for axis_range in self.cell_range)
         trailing_shape = self.farray.shape[-num_spatial_axes:]
-        if any(trailing_dim < resolution
-               for (trailing_dim, resolution) in zip(trailing_shape, implied_resolution)):
+        if any(
+            trailing_dim < resolution
+            for (trailing_dim, resolution) in zip(trailing_shape, implied_resolution)
+        ):
             raise ValueError(
                 f"`farray`'s trailing shape {trailing_shape} is smaller than `cell_range`'s"
                 f" own resolution {implied_resolution}; an expanded array cannot be smaller"

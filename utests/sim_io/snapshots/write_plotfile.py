@@ -42,13 +42,7 @@ def write_plotfile(
     """Write a unigrid Quokka plotfile on the unit cube, with the domain cut into cubic boxes."""
     num_cells = next(iter(sarray_lookup.values())).shape[0]
     first_indices = range(0, num_cells, num_box_cells)
-    first_cells = list(
-        itertools.product(
-            first_indices,
-            first_indices,
-            first_indices,
-        ),
-    )
+    first_cells = list(itertools.product(first_indices, first_indices, first_indices))
     level_dir = snapshot_dir / "Level_0"
     level_dir.mkdir(parents=True)
     real_format = "((8, (64 11 52 0 1 12 0 1023)),(8, (8 7 6 5 4 3 2 1)))"

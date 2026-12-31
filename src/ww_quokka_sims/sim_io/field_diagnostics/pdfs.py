@@ -618,8 +618,8 @@ class ComputePDFs:
         step_index: find_snapshots.StepIndex,
     ) -> FieldPDF:
         with load_snapshot.QuokkaSnapshot(
-                snapshot_dir=snapshot_dir,
-                verbose=False,
+            snapshot_dir=snapshot_dir,
+            verbose=False,
         ) as quokka_snapshot:
             if self.use_amr_leaves:
                 amr_leaves = self.registered_field.load_amr_leaves(quokka_snapshot=quokka_snapshot)
@@ -668,8 +668,8 @@ class ComputePDFs:
             pressure_source = self.registered_field.read_pressure_source(snapshot_dir=snapshot_dir)
             field_pdf = None
             if (not self.overwrite) and check_saved_results.can_reuse_saved_result(
-                    file_path=data_path,
-                    pressure_source=pressure_source,
+                file_path=data_path,
+                pressure_source=pressure_source,
             ):
                 field_pdf = FieldPDF.load_from_file(file_path=data_path)
             if field_pdf is None:

@@ -255,9 +255,10 @@ class TestFieldSupportsChunkedReader(unittest.TestCase):
         self,
     ):
         with unittest.mock.patch.dict(
-                field_registry.REGISTERED_FIELD_LOOKUP,
+            field_registry.REGISTERED_FIELD_LOOKUP,
             {
-                "_test_stub_with_chunking": _make_stub_registered_field(
+                "_test_stub_with_chunking":
+                _make_stub_registered_field(
                     name="_test_stub_with_chunking",
                     field_loader_fn=_make_stub_loader_with_chunked_reader(),
                 ),
@@ -271,9 +272,10 @@ class TestFieldSupportsChunkedReader(unittest.TestCase):
         self,
     ):
         with unittest.mock.patch.dict(
-                field_registry.REGISTERED_FIELD_LOOKUP,
+            field_registry.REGISTERED_FIELD_LOOKUP,
             {
-                "_test_stub_without_chunking": _make_stub_registered_field(
+                "_test_stub_without_chunking":
+                _make_stub_registered_field(
                     name="_test_stub_without_chunking",
                     field_loader_fn=_make_stub_loader(value=1.0),
                 ),
@@ -315,9 +317,10 @@ class TestValidateFieldsSupportChunkedReader(unittest.TestCase):
         self,
     ):
         with unittest.mock.patch.dict(
-                field_registry.REGISTERED_FIELD_LOOKUP,
+            field_registry.REGISTERED_FIELD_LOOKUP,
             {
-                "_test_stub_without_chunking": _make_stub_registered_field(
+                "_test_stub_without_chunking":
+                _make_stub_registered_field(
                     name="_test_stub_without_chunking",
                     field_loader_fn=_make_stub_loader(value=1.0),
                 ),

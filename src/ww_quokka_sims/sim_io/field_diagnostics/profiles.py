@@ -57,9 +57,7 @@ def _ensure_field_name(
         param_name="<field_name>",
     )
     if not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]*", str(field_name)):
-        raise ValueError(
-            f"`<field_name>` must be a valid identifier, got: {field_name!r}",
-        )
+        raise ValueError(f"`<field_name>` must be a valid identifier, got: {field_name!r}")
 
 
 def _ensure_profile_axis(
@@ -68,9 +66,7 @@ def _ensure_profile_axis(
 ) -> None:
     valid = cartesian_axes.VALID_3D_AXIS_LABELS
     if profile_axis not in valid:
-        raise ValueError(
-            f"`<profile_axis>` must be one of {valid}, got: {profile_axis!r}",
-        )
+        raise ValueError(f"`<profile_axis>` must be one of {valid}, got: {profile_axis!r}")
 
 
 def _ensure_profile_arrays(
@@ -659,8 +655,8 @@ class ComputeCompProfiles:
         step_index: find_snapshots.StepIndex,
     ) -> list[CompProfile]:
         with load_snapshot.QuokkaSnapshot(
-                snapshot_dir=snapshot_dir,
-                verbose=False,
+            snapshot_dir=snapshot_dir,
+            verbose=False,
         ) as quokka_snapshot:
             uniform_grid_domain_3d = quokka_snapshot.load_3d_uniform_grid_domain(amr_level=self.amr_level)
             field_3d = self.registered_field.load(

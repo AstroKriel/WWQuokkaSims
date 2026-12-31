@@ -125,18 +125,15 @@ class TestBadStates(unittest.TestCase):
             (0.0, "zero"),
             (-1.0, "negative"),
             (numpy.nan, "NaN"),
-            (
-                numpy.inf,
-                "infinite",
-            ),
+            (numpy.inf, "infinite"),
         ):
             snapshot = self._open_snapshot(bad_value_lookup={"gasDensity": bad_value})
             for field_name in FIELDS_THAT_NEED_DENSITY:
                 for path_name in PATH_NAMES:
                     with self.subTest(
-                            bad_value=bad_value,
-                            field_name=field_name,
-                            path_name=path_name,
+                        bad_value=bad_value,
+                        field_name=field_name,
+                        path_name=path_name,
                     ):
                         with self.assertRaisesRegex(ValueError, f"`density` is {description} in 1 cell"):
                             _ = load_values(
@@ -189,9 +186,9 @@ class TestBadStates(unittest.TestCase):
     ):
         snapshot = self._open_snapshot(bad_value_lookup={"gasDensity": 0.0, "x-GasMomentum": numpy.nan})
         with self.assertRaisesRegex(
-                ValueError,
-                r"`density` is zero in 1 cell\(s\), first at index \(1, 2, 3\);"
-                r" `momentum` is NaN in 1 cell\(s\), first at index \(1, 2, 3\)",
+            ValueError,
+            r"`density` is zero in 1 cell\(s\), first at index \(1, 2, 3\);"
+            r" `momentum` is NaN in 1 cell\(s\), first at index \(1, 2, 3\)",
         ):
             _ = snapshot.compute_velocity_vfield()
 

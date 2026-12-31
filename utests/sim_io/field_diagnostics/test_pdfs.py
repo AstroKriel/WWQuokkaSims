@@ -172,9 +172,9 @@ class TestExcludeUndefined(unittest.TestCase):
         self,
     ):
         data_paths = {
-            self._create_pipeline(exclude_undefined=exclude_undefined)._get_data_path(
-                padded_step_index_string="00003",
-            )
+            self._create_pipeline(
+                exclude_undefined=exclude_undefined,
+            )._get_data_path(padded_step_index_string="00003")
             for exclude_undefined in (False, True)
         }
         self.assertEqual(len(data_paths), 2)

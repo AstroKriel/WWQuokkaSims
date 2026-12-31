@@ -179,8 +179,8 @@ class TestPressureSource(unittest.TestCase):
         ):
             registered_field = field_registry.REGISTERED_FIELD_LOOKUP[field_name]
             with self.subTest(
-                    field_name=field_name,
-                    path_name="whole domain",
+                field_name=field_name,
+                path_name="whole domain",
             ):
                 for use_chunked_reader in (False, True):
                     field_3d = registered_field.load(
@@ -189,8 +189,8 @@ class TestPressureSource(unittest.TestCase):
                     )
                     numpy.testing.assert_allclose(field_3d.fdata.farray, expected_values, rtol=1e-12)
             with self.subTest(
-                    field_name=field_name,
-                    path_name="AMR leaves",
+                field_name=field_name,
+                path_name="AMR leaves",
             ):
                 amr_leaves = registered_field.load_amr_leaves(quokka_snapshot=snapshot)
                 assert isinstance(amr_leaves, load_snapshot.AMRLeaves)
@@ -200,8 +200,8 @@ class TestPressureSource(unittest.TestCase):
                     rtol=1e-12,
                 )
             with self.subTest(
-                    field_name=field_name,
-                    path_name="native slice",
+                field_name=field_name,
+                path_name="native slice",
             ):
                 native_slice = registered_field.load_native_slice(
                     quokka_snapshot=snapshot,

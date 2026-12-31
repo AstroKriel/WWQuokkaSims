@@ -164,8 +164,8 @@ class ComputeSpectra:
         step_index: find_snapshots.StepIndex,
     ) -> FieldSpectrum:
         with load_snapshot.QuokkaSnapshot(
-                snapshot_dir=snapshot_dir,
-                verbose=False,
+            snapshot_dir=snapshot_dir,
+            verbose=False,
         ) as quokka_snapshot:
             field_3d = self.registered_field.load(
                 quokka_snapshot=quokka_snapshot,
@@ -211,8 +211,8 @@ class ComputeSpectra:
             pressure_source = self.registered_field.read_pressure_source(snapshot_dir=snapshot_dir)
             field_spectrum = None
             if (not self.overwrite) and check_saved_results.can_reuse_saved_result(
-                    file_path=data_path,
-                    pressure_source=pressure_source,
+                file_path=data_path,
+                pressure_source=pressure_source,
             ):
                 field_spectrum = FieldSpectrum.load_from_file(file_path=data_path)
                 if not numpy.any(numpy.isfinite(field_spectrum.log10_power_spectrum)):

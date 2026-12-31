@@ -10,10 +10,7 @@ import numpy
 ## personal
 from jormi.ww_arrays.uniform_grid.farrays_3d import farray_operators
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_fields.uniform_grid.fields_3d import (
-    field_models,
-    field_operators,
-)
+from jormi.ww_fields.uniform_grid.fields_3d import field_models, field_operators
 
 ## local
 ## direct-name import, not the usual module import: `_snapshot_fields/__init__.py`
@@ -354,9 +351,7 @@ class _DeriveMagneticFields:
         hierarchy."""
         energy_prefactor = 0.5
         magnetic_energy_leaves = self.load_3d_magnetic_energy_amr_leaves(energy_prefactor=energy_prefactor)
-        pressure_leaves = self.load_3d_pressure_amr_leaves(
-            magnetic_energy_leaves=magnetic_energy_leaves,
-        )
+        pressure_leaves = self.load_3d_pressure_amr_leaves(magnetic_energy_leaves=magnetic_energy_leaves)
         native_values.ensure_consistent_leaf_ordering(
             reference_leaves=pressure_leaves,
             other_leaves=magnetic_energy_leaves,

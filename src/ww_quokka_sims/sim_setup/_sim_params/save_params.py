@@ -14,8 +14,7 @@ from huginn import manage_log
 from jormi.ww_io import manage_io
 
 ## local
-from . import format_params
-from . import param_groups
+from . import format_params, param_groups
 
 ##
 ## === PARAMETER BUNDLE

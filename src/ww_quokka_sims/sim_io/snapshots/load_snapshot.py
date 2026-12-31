@@ -22,23 +22,24 @@ from heimdall import bounds_types, validate_types
 from huginn import manage_log
 from jormi import ww_lists
 from jormi.ww_fields import cartesian_axes
-from jormi.ww_fields.uniform_grid.fields_3d import (
-    domain_models,
-    field_models,
-)
+from jormi.ww_fields.uniform_grid.fields_3d import domain_models, field_models
 
 ## local
-from . import _snapshot_fields
 from . import (
+    _snapshot_fields,
     amr_box_layout,
     ensure_inputs,
     equation_of_state,
     find_snapshots,
 )
 from ._snapshot_readers import amr_boxes
-from ._snapshot_readers.read_fields import AMRLeaves as AMRLeaves  # explicit re-export so pyright treats it as public API
-from ._snapshot_readers.read_fields import FieldKey as FieldKey  # explicit re-export so pyright treats it as public API
 from ._snapshot_readers.native_resolution import native_slice, native_values
+from ._snapshot_readers.read_fields import (  # explicit re-export so pyright treats it as public API
+    AMRLeaves as AMRLeaves,
+)
+from ._snapshot_readers.read_fields import (  # explicit re-export so pyright treats it as public API
+    FieldKey as FieldKey,
+)
 from ._snapshot_readers.uniform_resolution import (
     chunked_domain,
     expanded_boxes,
@@ -52,12 +53,12 @@ from ._snapshot_readers.uniform_resolution import (
 
 
 class QuokkaSnapshot(
-        _snapshot_fields._LoadStoredFields,
-        _snapshot_fields._DeriveVelocityFields,
-        _snapshot_fields._DeriveEnergyFields,
-        _snapshot_fields._DeriveMagneticFields,
-        _snapshot_fields._DeriveMHDFields,
-        _snapshot_fields._LoadSubdomainFields,
+    _snapshot_fields._LoadStoredFields,
+    _snapshot_fields._DeriveVelocityFields,
+    _snapshot_fields._DeriveEnergyFields,
+    _snapshot_fields._DeriveMagneticFields,
+    _snapshot_fields._DeriveMHDFields,
+    _snapshot_fields._LoadSubdomainFields,
 ):
     """Interface for loading Quokka snapshots with yt."""
 
@@ -620,9 +621,9 @@ class QuokkaSnapshot(
         self._yt_dataset.force_periodicity()
         try:
             for expanded_farray in expanded_boxes.iterate_expanded_boxes(
-                    yt_dataset=self._yt_dataset,
-                    field_keys=field_keys,
-                    num_extra_cells=num_extra_cells,
+                yt_dataset=self._yt_dataset,
+                field_keys=field_keys,
+                num_extra_cells=num_extra_cells,
             ):
                 derived_expanded_varray = derive_fn(expanded_farray.farray)
                 yield expanded_boxes.ExpandedFArray(

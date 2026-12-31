@@ -197,8 +197,8 @@ class TestSavedResults_SettingsChanged(unittest.TestCase):
         self,
     ):
         with (
-                tempfile.TemporaryDirectory() as tmp_dir,
-                unittest.mock.patch.object(load_snapshot, "QuokkaSnapshot"),
+            tempfile.TemporaryDirectory() as tmp_dir,
+            unittest.mock.patch.object(load_snapshot, "QuokkaSnapshot"),
         ):
             for amr_level in (0, 2):
                 field_spectrum = _compute_spectrum(
@@ -211,8 +211,8 @@ class TestSavedResults_SettingsChanged(unittest.TestCase):
         self,
     ):
         with (
-                tempfile.TemporaryDirectory() as tmp_dir,
-                unittest.mock.patch.object(load_snapshot, "QuokkaSnapshot"),
+            tempfile.TemporaryDirectory() as tmp_dir,
+            unittest.mock.patch.object(load_snapshot, "QuokkaSnapshot"),
         ):
             for amr_level in (0, 2):
                 field_pdf = _compute_pdf(
@@ -226,8 +226,8 @@ class TestSavedResults_SettingsChanged(unittest.TestCase):
         self,
     ):
         with (
-                tempfile.TemporaryDirectory() as tmp_dir,
-                unittest.mock.patch.object(load_snapshot, "QuokkaSnapshot"),
+            tempfile.TemporaryDirectory() as tmp_dir,
+            unittest.mock.patch.object(load_snapshot, "QuokkaSnapshot"),
         ):
             for num_bins in (5, 10):
                 field_pdf = _compute_pdf(
@@ -241,8 +241,8 @@ class TestSavedResults_SettingsChanged(unittest.TestCase):
         self,
     ):
         with (
-                tempfile.TemporaryDirectory() as tmp_dir,
-                unittest.mock.patch.object(load_snapshot, "QuokkaSnapshot"),
+            tempfile.TemporaryDirectory() as tmp_dir,
+            unittest.mock.patch.object(load_snapshot, "QuokkaSnapshot"),
         ):
             for amr_level in (0, 2):
                 time_point = _compute_time_point(
@@ -255,8 +255,8 @@ class TestSavedResults_SettingsChanged(unittest.TestCase):
         self,
     ):
         with (
-                tempfile.TemporaryDirectory() as tmp_dir,
-                unittest.mock.patch.object(load_snapshot, "QuokkaSnapshot") as mock_snapshot_cls,
+            tempfile.TemporaryDirectory() as tmp_dir,
+            unittest.mock.patch.object(load_snapshot, "QuokkaSnapshot") as mock_snapshot_cls,
         ):
             for _ in range(2):
                 _compute_all(
@@ -273,8 +273,8 @@ class TestAnimateSavedFigures(unittest.TestCase):
         self,
     ):
         with (
-                tempfile.TemporaryDirectory() as tmp_dir,
-                unittest.mock.patch.object(manage_figure, "animate_frames_to_video") as animate_frames,
+            tempfile.TemporaryDirectory() as tmp_dir,
+            unittest.mock.patch.object(manage_figure, "animate_frames_to_video") as animate_frames,
         ):
             figures_dir = pathlib.Path(tmp_dir)
             for step_index in range(3):

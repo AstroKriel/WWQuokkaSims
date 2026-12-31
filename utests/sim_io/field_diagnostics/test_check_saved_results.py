@@ -331,8 +331,8 @@ class TestSavedResults_PressureSource(unittest.TestCase):
                     self.assertEqual(_get_recorded_source(saved_dict), "gas_pressure")
                 with unittest.mock.patch.object(field_registry.RegisteredField, "load") as mock_load:
                     with unittest.mock.patch.object(
-                            field_registry.RegisteredField,
-                            "load_native_slice",
+                        field_registry.RegisteredField,
+                        "load_native_slice",
                     ) as mock_load_native_slice:
                         save_fn(**path_kwargs)
                 mock_load.assert_not_called()
