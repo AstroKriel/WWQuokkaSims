@@ -42,16 +42,20 @@ def write_plotfile(
     """Write a unigrid Quokka plotfile on the unit cube, with the domain cut into cubic boxes."""
     num_cells = next(iter(sarray_lookup.values())).shape[0]
     first_indices = range(0, num_cells, num_box_cells)
-    first_cells = list(itertools.product(first_indices, first_indices, first_indices))
+    first_cells = list(
+        itertools.product(
+            first_indices,
+            first_indices,
+            first_indices,
+        ),
+    )
     level_dir = snapshot_dir / "Level_0"
     level_dir.mkdir(parents=True)
     real_format = "((8, (64 11 52 0 1 12 0 1023)),(8, (8 7 6 5 4 3 2 1)))"
-    boxes = [
-        _format_box(
-            first_cell=_first_cell,
-            num_cells=num_box_cells,
-        ) for _first_cell in first_cells
-    ]
+    boxes = [_format_box(
+        first_cell=_first_cell,
+        num_cells=num_box_cells,
+    ) for _first_cell in first_cells]
     offsets: list[int] = []
     with (level_dir / "Cell_D_00000").open("wb") as data_file:
         for first_cell, box in zip(first_cells, boxes, strict=True):

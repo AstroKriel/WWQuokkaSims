@@ -178,14 +178,20 @@ class TestPressureSource(unittest.TestCase):
             ("plasma_beta", 2.0 * expected_sarray_3d / b_sq_sarray_3d),
         ):
             registered_field = field_registry.REGISTERED_FIELD_LOOKUP[field_name]
-            with self.subTest(field_name=field_name, path_name="whole domain"):
+            with self.subTest(
+                    field_name=field_name,
+                    path_name="whole domain",
+            ):
                 for use_chunked_reader in (False, True):
                     field_3d = registered_field.load(
                         quokka_snapshot=snapshot,
                         use_chunked_reader=use_chunked_reader,
                     )
                     numpy.testing.assert_allclose(field_3d.fdata.farray, expected_values, rtol=1e-12)
-            with self.subTest(field_name=field_name, path_name="AMR leaves"):
+            with self.subTest(
+                    field_name=field_name,
+                    path_name="AMR leaves",
+            ):
                 amr_leaves = registered_field.load_amr_leaves(quokka_snapshot=snapshot)
                 assert isinstance(amr_leaves, load_snapshot.AMRLeaves)
                 numpy.testing.assert_allclose(
@@ -193,7 +199,10 @@ class TestPressureSource(unittest.TestCase):
                     numpy.sort(expected_values.ravel()),
                     rtol=1e-12,
                 )
-            with self.subTest(field_name=field_name, path_name="native slice"):
+            with self.subTest(
+                    field_name=field_name,
+                    path_name="native slice",
+            ):
                 native_slice = registered_field.load_native_slice(
                     quokka_snapshot=snapshot,
                     axis_to_slice=cartesian_axes.CartesianAxis_3D.X2,
@@ -252,7 +261,10 @@ class TestPressureSource(unittest.TestCase):
         self._assert_pressure_everywhere(
             snapshot=self._open_snapshot(
                 metadata_text="eos: {backend: multigamma}",
-                sarray_lookup={**sarray_lookup, "gas_pressure": gas_pressure},
+                sarray_lookup={
+                    **sarray_lookup,
+                    "gas_pressure": gas_pressure,
+                },
             ),
             expected_sarray_3d=gas_pressure,
         )

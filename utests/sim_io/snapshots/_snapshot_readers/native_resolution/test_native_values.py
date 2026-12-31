@@ -169,11 +169,13 @@ class TestLoadAmrLeaves(unittest.TestCase):
         self,
     ):
         mock_yt_dataset = MockYtDataset(
-            grids=[_make_mock_yt_box(
-                shape=(2, 2, 2),
-                cell_widths=(0.5, 0.5, 0.125),
-                value=1.0,
-            )],
+            grids=[
+                _make_mock_yt_box(
+                    shape=(2, 2, 2),
+                    cell_widths=(0.5, 0.5, 0.125),
+                    value=1.0,
+                ),
+            ],
         )
         amr_leaves = native_values.load_amr_leaves(
             yt_dataset=mock_yt_dataset,

@@ -38,7 +38,7 @@ from ww_quokka_sims.sim_io.snapshots import field_registry
 
 NUM_CELLS = 8
 SNAPSHOT_TAG = "plt"
-AXES = (cartesian_axes.CartesianAxis_3D.X2,)
+AXES = (cartesian_axes.CartesianAxis_3D.X2, )
 
 
 def _write_snapshot(
@@ -143,7 +143,7 @@ def _save_slices(
 ) -> None:
     slices.generate_field_slices_in_serial(
         snapshot_tag=SNAPSHOT_TAG,
-        fields_to_plot=(field_name,),
+        fields_to_plot=(field_name, ),
         comps_to_plot=(),
         axes_to_slice=AXES,
         snapshot_dirs=[snapshot_dir],
@@ -175,7 +175,7 @@ def _save_dataset(
 ) -> None:
     extract_dataset.extract_fields_in_serial(
         snapshot_tag=SNAPSHOT_TAG,
-        fields_to_extract=(field_name,),
+        fields_to_extract=(field_name, ),
         comps_to_extract=(),
         snapshot_dirs=[snapshot_dir],
         data_dir=data_dir,
@@ -363,7 +363,8 @@ class TestSavedResults_PressureSource(unittest.TestCase):
         self,
     ):
         field_names = {
-            registered_field.name for registered_field in field_registry.REGISTERED_FIELD_LOOKUP.values()
+            registered_field.name
+            for registered_field in field_registry.REGISTERED_FIELD_LOOKUP.values()
             if registered_field.needs_pressure
         }
         self.assertEqual(field_names, {"pressure", "plasma_beta"})

@@ -132,7 +132,8 @@ def main():
         "--use-log10-bins",
         action="store_true",
         default=False,
-        help="Bin the log10(field) values rather than the raw-field values; every value must be positive (default: False).",
+        help=
+        "Bin the log10(field) values rather than the raw-field values; every value must be positive (default: False).",
     )
     parser.add_argument(
         "--weight-by-cell-volume",

@@ -340,7 +340,9 @@ class ComputePDFs:
         exclude_undefined: bool = False,
     ):
         if weight_by_cell_volume and not use_amr_leaves:
-            raise ValueError("`weight_by_cell_volume` only applies to pooled AMR-leaf PDFs; set `use_amr_leaves` too.")
+            raise ValueError(
+                "`weight_by_cell_volume` only applies to pooled AMR-leaf PDFs; set `use_amr_leaves` too.",
+            )
         self.snapshot_dirs = snapshot_dirs
         self.snapshot_tag = snapshot_tag
         self.registered_field = registered_field
@@ -594,7 +596,8 @@ class ComputePDFs:
             grouped_num_values_excluded.append(num_excluded)
             comp_latex_labels.append(
                 latex_labels.LatexLabel(
-                    content=rf"\left[{self.registered_field.latex_label.content}\right]_{comp_axis.axis_index}",
+                    content=
+                    rf"\left[{self.registered_field.latex_label.content}\right]_{comp_axis.axis_index}",
                 ),
             )
         return FieldPDF(

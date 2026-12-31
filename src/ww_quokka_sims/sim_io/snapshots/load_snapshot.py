@@ -238,7 +238,10 @@ class QuokkaSnapshot(
         field_keys = self._get_available_field_keys()
         manage_log.log_note(
             f"Available fields stored under: {self.snapshot_dir}",
-            items={f"{_key_index + 1}": _field_key for _key_index, _field_key in enumerate(field_keys)},
+            items={
+                f"{_key_index + 1}": _field_key
+                for _key_index, _field_key in enumerate(field_keys)
+            },
         )
         return field_keys
 
@@ -779,7 +782,11 @@ class QuokkaSnapshot(
     ) -> field_models.RankTwoTensorField_3D:
         """Rank-2-tensor-output counterpart of `_derive_chunked_vfield_from_source`."""
         uniform_grid_domain_3d = self.load_3d_uniform_grid_domain(amr_level=amr_level)
-        out_r2tarray_3d = numpy.full((3, 3, *uniform_grid_domain_3d.resolution), numpy.nan, dtype=numpy.float64)
+        out_r2tarray_3d = numpy.full(
+            (3, 3, *uniform_grid_domain_3d.resolution),
+            numpy.nan,
+            dtype=numpy.float64,
+        )
         for expanded_farray in expanded_box_source:
             out_r2tarray_3d[(slice(None), slice(None), *expanded_farray.cell_range)
                             ] = derive_fn(expanded_farray.farray, num_extra_cells)

@@ -389,7 +389,8 @@ REGISTERED_FIELD_LOOKUP = {
                 is_strictly_positive=True,
             ),
             amr_leaf_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_current_density_magnitude_amr_leaves,
-            native_slice_loader_fn=load_snapshot.QuokkaSnapshot.load_3d_current_density_magnitude_native_slice,
+            native_slice_loader_fn=load_snapshot.QuokkaSnapshot.
+            load_3d_current_density_magnitude_native_slice,
         ),
         RegisteredField(
             name="current_density",

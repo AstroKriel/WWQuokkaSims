@@ -328,10 +328,10 @@ class GenerateTimeSeries:
             )
         else:
             time_array = validate_arrays.as_1d_float64_array(
-                [time_point.sim_time for time_point in time_points]
+                [time_point.sim_time for time_point in time_points],
             )
             value_array = validate_arrays.as_1d_float64_array(
-                [time_point.value for time_point in time_points]
+                [time_point.value for time_point in time_points],
             )
             return (
                 time_array,

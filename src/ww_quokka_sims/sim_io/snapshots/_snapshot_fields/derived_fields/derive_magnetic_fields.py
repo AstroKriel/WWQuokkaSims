@@ -233,10 +233,12 @@ class _DeriveMagneticFields:
         """Load Quokka's native current magnitude `|curl[vec(b)]|` at every leaf cell across the full AMR hierarchy."""
         j_key_lookup = self._get_vfield_key_lookup(field_name="current_density")
         field_keys = tuple(j_key_lookup[_axis] for _axis in cartesian_axes.DEFAULT_3D_AXES_ORDER)
+
         def derive_current_density_magnitude_fn(
             raw_box_farray: numpy.ndarray,
         ) -> numpy.ndarray:
             return farray_operators.compute_varray_magnitude(raw_box_farray)
+
         return self._load_amr_leaves_of_derived_field(
             field_keys=field_keys,
             derive_fn=derive_current_density_magnitude_fn,
@@ -252,6 +254,7 @@ class _DeriveMagneticFields:
         genuine AMR-native slice."""
         j_key_lookup = self._get_vfield_key_lookup(field_name="current_density")
         field_keys = tuple(j_key_lookup[_axis] for _axis in cartesian_axes.DEFAULT_3D_AXES_ORDER)
+
         def derive_current_density_magnitude_fn(
             raw_sarray_stack: numpy.ndarray,
         ) -> numpy.ndarray:
@@ -261,6 +264,7 @@ class _DeriveMagneticFields:
                     axis=0,
                 ),
             )
+
         return self._load_native_slice_of_derived_field(
             field_keys=field_keys,
             derive_fn=derive_current_density_magnitude_fn,

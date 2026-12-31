@@ -121,11 +121,23 @@ class TestBadStates(unittest.TestCase):
     def test_fields_that_need_density_stop_on_impossible_density(
         self,
     ):
-        for bad_value, description in ((0.0, "zero"), (-1.0, "negative"), (numpy.nan, "NaN"), (numpy.inf, "infinite")):
+        for bad_value, description in (
+            (0.0, "zero"),
+            (-1.0, "negative"),
+            (numpy.nan, "NaN"),
+            (
+                numpy.inf,
+                "infinite",
+            ),
+        ):
             snapshot = self._open_snapshot(bad_value_lookup={"gasDensity": bad_value})
             for field_name in FIELDS_THAT_NEED_DENSITY:
                 for path_name in PATH_NAMES:
-                    with self.subTest(bad_value=bad_value, field_name=field_name, path_name=path_name):
+                    with self.subTest(
+                            bad_value=bad_value,
+                            field_name=field_name,
+                            path_name=path_name,
+                    ):
                         with self.assertRaisesRegex(ValueError, f"`density` is {description} in 1 cell"):
                             _ = load_values(
                                 snapshot=snapshot,
@@ -203,9 +215,15 @@ class TestBadStates(unittest.TestCase):
     def test_plasma_beta_stops_on_zero_over_zero(
         self,
     ):
-        momentum_sq = sum(create_sarray_lookup()[f"{_axis}-GasMomentum"][BAD_CELL]**2 for _axis in ("x", "y", "z"))
+        momentum_sq = sum(
+            create_sarray_lookup()[f"{_axis}-GasMomentum"][BAD_CELL]**2 for _axis in ("x", "y", "z")
+        )
         self.assertGreater(momentum_sq, 0.0)
-        bad_value_lookup = {f"{_axis}-{_name}": 0.0 for _axis in ("x", "y", "z") for _name in ("BField", "GasMomentum")}
+        bad_value_lookup = {
+            f"{_axis}-{_name}": 0.0
+            for _axis in ("x", "y", "z")
+            for _name in ("BField", "GasMomentum")
+        }
         snapshot = self._open_snapshot(bad_value_lookup={**bad_value_lookup, "gasEnergy": 0.0})
         for path_name in PATH_NAMES:
             with self.subTest(path_name=path_name):
