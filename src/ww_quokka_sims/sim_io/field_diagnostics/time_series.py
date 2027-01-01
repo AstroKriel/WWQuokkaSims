@@ -302,7 +302,6 @@ class GenerateTimeSeries:
                 worker_fn=GenerateTimeSeries._compute_time_point,
                 grouped_args=time_series_args,
                 num_workers=self.num_workers,
-                timeout_seconds=120,
                 show_progress=True,
                 enable_plotting=True,
             )

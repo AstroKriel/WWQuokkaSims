@@ -287,7 +287,6 @@ def extract_fields_in_parallel(
         worker_fn=_extract_snapshot_worker,
         grouped_args=grouped_args,
         num_workers=num_workers,
-        timeout_seconds=120,
         show_progress=True,
         enable_plotting=False,
     )
