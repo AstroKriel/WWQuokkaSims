@@ -10,6 +10,30 @@ cd WWQuokkaSims
 uv sync
 ```
 
+## Checking a run
+
+`quokka-check-run` says how far a run got, which snapshots are incomplete, and which settings Quokka ignored:
+
+```bash
+quokka-check-run \
+    --input-dir <path/to/run>/snapshots \
+    --log-path <path/to/log>
+```
+
+```text
+failure: stopped with an error: step 70, t = 0.158316
+    VisMF::Write failed
+failure: incomplete snapshots: 1 of 8
+    plt0000062: `Level_0/Cell_D_00000` is cut off
+warning: ignored settings: unknown; Quokka only lists them when a run ends cleanly
+```
+
+It exits with 1 unless the run reached its stop time with nothing incomplete or ignored, so a job can stop there. From Python, call `check_run` in `ww_quokka_sims.sim_io.run_checks.check_run`, which returns the same results.
+
+> **Note:** to catch an ignored setting before a long run, check a short one with the same settings and a small `max_timesteps`.
+
+> **Note:** a snapshot is complete when its data files have their full size. Their values, particles, and checkpoints are not checked.
+
 ## Loading part of a snapshot
 
 A snapshot can be too large for one process, or only a region of it may be needed. `load_subdomain_fields` loads the density, velocity, magnetic field and pressure over a `jormi` `Subdomain_3D`, such as the planes that one process of an MPI calculation holds:
