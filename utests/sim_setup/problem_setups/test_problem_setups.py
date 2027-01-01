@@ -98,6 +98,25 @@ class ProblemSetupsTests(unittest.TestCase):
                 max_time_steps=100_000,
             )
 
+    def test_vortex_balsara_names_the_run_length_as_quokka_reads_it(
+        self,
+    ):
+        ## Quokka silently ignores a setting it does not know, and runs for 1 period
+        sim_params = problem_setups.vortex_balsara.build_sim_params(
+            compute_scheme_key="q26",
+            averaging_scheme_key="b25",
+            reconstruction_order_key="ppm",
+            domain_lo=(-5.0, -5.0, -0.5),
+            domain_hi=(5.0, 5.0, 0.5),
+            num_cells=(64, 64, 8),
+            blocking_factor=8,
+            max_grid_size=32,
+            max_time_steps=1000,
+            num_periods=5,
+        )
+        assert sim_params.setup_params is not None
+        self.assertEqual(sim_params.setup_params.param_values["num_periods"], 5)
+
 
 ##
 ## === ENTRY POINT

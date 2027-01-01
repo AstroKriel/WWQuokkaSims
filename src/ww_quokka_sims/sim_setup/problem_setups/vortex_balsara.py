@@ -37,7 +37,7 @@ def build_sim_params(
     vortex_mach: float = 0.01,
     vortex_b_magn: float = 0.01,
     advection: int = 1,
-    num_orbits: int = 3,
+    num_periods: int = 3,
     cfl: float = 0.3,
     snapshot_prefix: str = "snapshots/plt",
     snapshot_index_interval: int | None = 5000,
@@ -85,7 +85,7 @@ def build_sim_params(
                 "vortex_Mach": vortex_mach,
                 "vortex_b_magn": vortex_b_magn,
                 "advection": advection,
-                "num_orbits": num_orbits,
+                "num_periods": num_periods,
             },
         ),
     )
