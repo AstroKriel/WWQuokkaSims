@@ -10,6 +10,38 @@ cd WWQuokkaSims
 uv sync
 ```
 
+## Setting up a simulation
+
+`quokka-setup-sim` saves the `sim_params.toml` of a problem in its own directory, ready for Quokka to run:
+
+```bash
+uv run quokka-setup-sim \
+    --problem current_sheet \
+    --sim-dir <path/to/sim> \
+    --compute-scheme q26 \
+    --averaging-scheme b25 \
+    --reconstruction-order ppm_ep \
+    --num-cells 512 512 8
+```
+
+Each problem has its own options. `quokka-setup-sim -h` lists the problems, and `quokka-setup-sim --problem <problem> -h` shows what one needs, with the default of everything else.
+
+The command only passes its options on to `build_sim_params` of that problem, in `sim_setup/problem_setups/`. A script that sets up many simulations can call the same function:
+
+```python
+from ww_quokka_sims.sim_setup import problem_setups
+
+sim_params = problem_setups.current_sheet.build_sim_params(
+    compute_scheme_key="q26",
+    averaging_scheme_key="b25",
+    reconstruction_order_key="ppm_ep",
+    num_cells=(512, 512, 8),
+)
+sim_params.save_to_file(output_path="<path/to/sim>/sim_params.toml")
+```
+
+A problem or parameter added there shows up in the command by itself.
+
 ## Loading part of a snapshot
 
 A snapshot can be too large for one process, or only a region of it may be needed. `load_subdomain_fields` loads the density, velocity, magnetic field and pressure over a `jormi` `Subdomain_3D`, such as the planes that one process of an MPI calculation holds:
