@@ -1100,7 +1100,6 @@ def generate_field_slices_in_parallel(
         worker_fn=_generate_snapshot_slices_worker,
         grouped_args=grouped_args,
         num_workers=num_workers,
-        timeout_seconds=120,
         show_progress=True,
         enable_plotting=True,
     )
