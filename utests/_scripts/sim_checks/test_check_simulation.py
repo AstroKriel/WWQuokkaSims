@@ -18,7 +18,7 @@ import numpy
 
 ## local
 from utests.sim_io.snapshots import write_plotfile
-from ww_quokka_sims._scripts.run_checks import check_run
+from ww_quokka_sims._scripts.sim_checks import check_simulation
 
 ##
 ## === HELPERS
@@ -35,7 +35,7 @@ AMReX (26.01) finalized
 ##
 
 
-class TestCheckRunCommand(unittest.TestCase):
+class TestCheckSimulationCommand(unittest.TestCase):
     sim_dir: pathlib.Path = pathlib.Path()
     log_path: pathlib.Path = pathlib.Path()
     snapshot_dir: pathlib.Path = pathlib.Path()
@@ -46,7 +46,7 @@ class TestCheckRunCommand(unittest.TestCase):
         temp_dir = tempfile.TemporaryDirectory()
         self.addCleanup(temp_dir.cleanup)
         self.sim_dir = pathlib.Path(temp_dir.name)
-        self.log_path = self.sim_dir / "run.log"
+        self.log_path = self.sim_dir / "simulation.log"
         self.log_path.write_text(LOG_TEXT)
         self.snapshot_dir = self.sim_dir / "snapshots" / "plt0000001"
         write_plotfile.write_plotfile(
@@ -59,7 +59,7 @@ class TestCheckRunCommand(unittest.TestCase):
         self,
     ) -> str:
         argv = [
-            "quokka-check-run",
+            "quokka-check-simulation",
             "--input-dir",
             str(self.sim_dir / "snapshots"),
             "--log-path",
@@ -67,7 +67,7 @@ class TestCheckRunCommand(unittest.TestCase):
         ]
         output = io.StringIO()
         with unittest.mock.patch("sys.argv", argv), contextlib.redirect_stderr(output):
-            check_run.main()
+            check_simulation.main()
         return output.getvalue()
 
     def test_good_run_passes(

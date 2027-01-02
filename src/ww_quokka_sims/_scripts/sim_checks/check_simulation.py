@@ -13,7 +13,7 @@ import sys
 from huginn import manage_log
 
 ## local
-from ww_quokka_sims.sim_io.run_checks import check_run, read_run_log
+from ww_quokka_sims.sim_io.sim_checks import check_simulation, read_simulation_log
 
 ##
 ## === REPORT
@@ -21,28 +21,28 @@ from ww_quokka_sims.sim_io.run_checks import check_run, read_run_log
 
 
 def report_progress(
-    run_log: read_run_log.RunLog,
+    simulation_log: read_simulation_log.SimulationLog,
 ) -> None:
-    """Say how far the run got, and what stopped it."""
-    if run_log.end_time is not None:
-        if run_log.end_percent is None:
-            progress = f"t = {run_log.end_time:g}"
+    """Say how far the simulation got, and what stopped it."""
+    if simulation_log.end_time is not None:
+        if simulation_log.end_percent is None:
+            progress = f"t = {simulation_log.end_time:g}"
         else:
-            progress = f"t = {run_log.end_time:g}, {run_log.end_percent:g}% of the stop time"
-    elif run_log.last_step_index is not None:
-        progress = f"step {run_log.last_step_index}, t = {run_log.last_step_time:g}"
+            progress = f"t = {simulation_log.end_time:g}, {simulation_log.end_percent:g}% of the stop time"
+    elif simulation_log.last_step_index is not None:
+        progress = f"step {simulation_log.last_step_index}, t = {simulation_log.last_step_time:g}"
     else:
         progress = "before the first step"
-    if run_log.error_messages != ():
+    if simulation_log.error_messages != ():
         manage_log.log_outcome(f"stopped with an error: {progress}", status=manage_log.OutcomeStatus.FAILURE)
-        for error_message in run_log.error_messages:
+        for error_message in simulation_log.error_messages:
             manage_log.log_note(f"{error_message}")
-    elif run_log.reached_stop_time:
+    elif simulation_log.reached_stop_time:
         manage_log.log_outcome(
-            f"reached the stop time: t = {run_log.end_time:g}",
+            f"reached the stop time: t = {simulation_log.end_time:g}",
             status=manage_log.OutcomeStatus.SUCCESS,
         )
-    elif run_log.end_time is not None:
+    elif simulation_log.end_time is not None:
         manage_log.log_outcome(
             f"ended before the stop time: {progress}",
             status=manage_log.OutcomeStatus.WARNING,
@@ -55,42 +55,42 @@ def report_progress(
 
 
 def report_snapshots(
-    run_check: check_run.RunCheck,
+    simulation_check: check_simulation.SimulationCheck,
 ) -> None:
-    num_incomplete = len(run_check.problem_lookup)
-    if run_check.num_snapshots == 0:
+    num_incomplete = len(simulation_check.problem_lookup)
+    if simulation_check.num_snapshots == 0:
         manage_log.log_note("no snapshots")
     elif num_incomplete == 0:
         manage_log.log_outcome(
-            f"complete snapshots: all {run_check.num_snapshots}",
+            f"complete snapshots: all {simulation_check.num_snapshots}",
             status=manage_log.OutcomeStatus.SUCCESS,
         )
     else:
         manage_log.log_outcome(
-            f"incomplete snapshots: {num_incomplete} of {run_check.num_snapshots}",
+            f"incomplete snapshots: {num_incomplete} of {simulation_check.num_snapshots}",
             status=manage_log.OutcomeStatus.FAILURE,
         )
-        for snapshot_name, problems in run_check.problem_lookup.items():
+        for snapshot_name, problems in simulation_check.problem_lookup.items():
             for problem in problems:
                 manage_log.log_note(f"{snapshot_name}: {problem}")
 
 
 def report_ignored_settings(
-    run_log: read_run_log.RunLog,
+    simulation_log: read_simulation_log.SimulationLog,
 ) -> None:
-    if run_log.ignored_settings is None:
+    if simulation_log.ignored_settings is None:
         manage_log.log_outcome(
-            "ignored settings: unknown; Quokka only lists them when a run ends cleanly",
+            "ignored settings: unknown; Quokka only lists them when a simulation ends cleanly",
             status=manage_log.OutcomeStatus.WARNING,
         )
-    elif run_log.ignored_settings == ():
+    elif simulation_log.ignored_settings == ():
         manage_log.log_outcome("ignored settings: none", status=manage_log.OutcomeStatus.SUCCESS)
     else:
         manage_log.log_outcome(
-            f"ignored settings: {len(run_log.ignored_settings)}",
+            f"ignored settings: {len(simulation_log.ignored_settings)}",
             status=manage_log.OutcomeStatus.FAILURE,
         )
-        for setting_name in run_log.ignored_settings:
+        for setting_name in simulation_log.ignored_settings:
             manage_log.log_note(f"{setting_name}")
 
 
@@ -102,8 +102,8 @@ def report_ignored_settings(
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=(
-            "Check how far a run got, which snapshots are incomplete, and which settings Quokka ignored."
-            " Exits with 1 unless the run reached its stop time with nothing incomplete or ignored."
+            "Check how far a simulation got, which snapshots are incomplete, and which settings Quokka ignored."
+            " Exits with 1 unless the simulation reached its stop time with nothing incomplete or ignored."
         ),
     )
     parser.add_argument(
@@ -125,15 +125,15 @@ def main() -> None:
         help="Snapshot prefix tag; default: `plt`.",
     )
     user_args = parser.parse_args()
-    run_check = check_run.check_run(
+    simulation_check = check_simulation.check_simulation(
         input_dir=user_args.input_dir,
         log_path=user_args.log_path,
         snapshot_tag=user_args.tag,
     )
-    report_progress(run_check.run_log)
-    report_snapshots(run_check)
-    report_ignored_settings(run_check.run_log)
-    if not run_check.passed:
+    report_progress(simulation_check.simulation_log)
+    report_snapshots(simulation_check)
+    report_ignored_settings(simulation_check.simulation_log)
+    if not simulation_check.passed:
         sys.exit(1)
 
 

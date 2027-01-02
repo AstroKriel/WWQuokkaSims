@@ -12,7 +12,7 @@ import types
 from collections.abc import Mapping
 
 ## local
-from ww_quokka_sims.sim_io.run_checks import check_snapshot_files, read_run_log
+from ww_quokka_sims.sim_io.sim_checks import check_snapshot_files, read_simulation_log
 from ww_quokka_sims.sim_io.snapshots import find_snapshots
 
 ##
@@ -21,9 +21,9 @@ from ww_quokka_sims.sim_io.snapshots import find_snapshots
 
 
 @dataclasses.dataclass(frozen=True)
-class RunCheck:
+class SimulationCheck:
     """
-    How a run went, from its log and its snapshots.
+    How a simulation went, from its log and its snapshots.
 
     Fields
     ---
@@ -31,7 +31,7 @@ class RunCheck:
         For each incomplete snapshot, by folder name, what is missing or cut off.
     """
 
-    run_log: read_run_log.RunLog
+    simulation_log: read_simulation_log.SimulationLog
     num_snapshots: int
     problem_lookup: Mapping[str, tuple[str, ...]]
 
@@ -44,10 +44,10 @@ class RunCheck:
     def passed(
         self,
     ) -> bool:
-        """`True` iff the run reached its stop time, every snapshot is complete, and no setting was ignored."""
+        """`True` iff the simulation reached its stop time, every snapshot is complete, and no setting was ignored."""
         return (
-            self.run_log.reached_stop_time and (self.run_log.error_messages == ())
-            and (self.run_log.ignored_settings == ()) and (len(self.problem_lookup) == 0)
+            self.simulation_log.reached_stop_time and (self.simulation_log.error_messages == ())
+            and (self.simulation_log.ignored_settings == ()) and (len(self.problem_lookup) == 0)
         )
 
 
@@ -56,18 +56,18 @@ class RunCheck:
 ##
 
 
-def check_run(
+def check_simulation(
     *,
     input_dir: pathlib.Path,
     log_path: pathlib.Path,
     snapshot_tag: str = "plt",
-) -> RunCheck:
+) -> SimulationCheck:
     """
-    Check how far a run got, which of its snapshots are incomplete, and which settings Quokka ignored.
+    Check how far a simulation got, which of its snapshots are incomplete, and which settings Quokka ignored.
 
     `input_dir` holds the snapshots. A snapshot that Quokka is still writing counts as incomplete.
     """
-    run_log = read_run_log.read_run_log(log_path)
+    simulation_log = read_simulation_log.read_simulation_log(log_path)
     snapshot_dirs = find_snapshots.resolve_snapshot_dirs(
         input_dir=input_dir,
         snapshot_tag=snapshot_tag,
@@ -77,8 +77,8 @@ def check_run(
         problems = check_snapshot_files.find_snapshot_problems(snapshot_dir)
         if problems != ():
             problem_lookup[snapshot_dir.name] = problems
-    return RunCheck(
-        run_log=run_log,
+    return SimulationCheck(
+        simulation_log=simulation_log,
         num_snapshots=len(snapshot_dirs),
         problem_lookup=problem_lookup,
     )

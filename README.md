@@ -10,13 +10,13 @@ cd WWQuokkaSims
 uv sync
 ```
 
-## Checking a run
+## Checking a simulation
 
-`quokka-check-run` says how far a run got, which snapshots are incomplete, and which settings Quokka ignored:
+`quokka-check-simulation` says how far a simulation got, which snapshots are incomplete, and which settings Quokka ignored:
 
 ```bash
-quokka-check-run \
-    --input-dir <path/to/run>/snapshots \
+quokka-check-simulation \
+    --input-dir <path/to/simulation>/snapshots \
     --log-path <path/to/log>
 ```
 
@@ -25,12 +25,12 @@ failure: stopped with an error: step 70, t = 0.158316
     VisMF::Write failed
 failure: incomplete snapshots: 1 of 8
     plt0000062: `Level_0/Cell_D_00000` is cut off
-warning: ignored settings: unknown; Quokka only lists them when a run ends cleanly
+warning: ignored settings: unknown; Quokka only lists them when a simulation ends cleanly
 ```
 
-It exits with 1 unless the run reached its stop time with nothing incomplete or ignored, so a job can stop there. From Python, call `check_run` in `ww_quokka_sims.sim_io.run_checks.check_run`, which returns the same results.
+It exits with 1 unless the simulation reached its stop time with nothing incomplete or ignored, so a job can stop there. From Python, call `check_simulation` in `ww_quokka_sims.sim_io.sim_checks.check_simulation`, which returns the same results.
 
-> **Note:** to catch an ignored setting before a long run, check a short one with the same settings and a small `max_timesteps`.
+> **Note:** to catch an ignored setting before a long simulation, check a short one with the same settings and a small `max_timesteps`.
 
 > **Note:** a snapshot is complete when its data files have their full size. Their values, particles, and checkpoints are not checked.
 
