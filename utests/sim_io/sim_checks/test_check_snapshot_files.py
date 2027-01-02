@@ -15,7 +15,7 @@ import numpy
 
 ## local
 from utests.sim_io.snapshots import write_plotfile
-from ww_quokka_sims.sim_io.run_checks import check_snapshot_files
+from ww_quokka_sims.sim_io.sim_checks import check_snapshot_files
 
 ##
 ## === HELPERS

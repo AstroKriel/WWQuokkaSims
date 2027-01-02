@@ -30,7 +30,7 @@ _IGNORED_SETTING_PATTERN = re.compile(r"^\s*\[TOP\]::(.+?)\(nvals = \d+\)")
 
 
 @dataclasses.dataclass(frozen=True)
-class RunLog:
+class SimulationLog:
     """
     What Quokka printed the last time that it was started.
 
@@ -88,7 +88,7 @@ def _read_last_start(
     if log_lines is None:
         raise ValueError(
             f"no Quokka output found in {log_path}: no line starts with `{_START_PREFIX}`."
-            " Either this is not the log of a run, or the job ended before Quokka started.",
+            " Either this is not the log of a simulation, or the job ended before Quokka started.",
         )
     return log_lines
 
@@ -121,9 +121,9 @@ def _extract_ignored_settings(
 ##
 
 
-def read_run_log(
+def read_simulation_log(
     log_path: pathlib.Path,
-) -> RunLog:
+) -> SimulationLog:
     """Read how the last start in a Quokka log went; raises if the log holds no output of Quokka."""
     log_lines = _read_last_start(log_path)
     last_step_index = None
@@ -140,7 +140,7 @@ def read_run_log(
             end_time = float(end_match.group(1))
             if end_match.group(2) is not None:
                 end_percent = float(end_match.group(2))
-    return RunLog(
+    return SimulationLog(
         last_step_index=last_step_index,
         last_step_time=last_step_time,
         end_time=end_time,

@@ -25,7 +25,7 @@ dependencies = [
 ]
 
 [project.scripts]
-quokka-check-run = "ww_quokka_sims._scripts.run_checks.check_run:main"
+quokka-check-simulation = "ww_quokka_sims._scripts.sim_checks.check_simulation:main"
 quokka-extract-dataset = "ww_quokka_sims._scripts.snapshot_diagnostics.extract_dataset:main"
 quokka-generate-amr-boxes = "ww_quokka_sims._scripts.snapshot_diagnostics.generate_amr_boxes:main"
 quokka-generate-pdfs = "ww_quokka_sims._scripts.snapshot_diagnostics.generate_pdfs:main"
